@@ -1,0 +1,59 @@
+[project]
+name = "clause-review"
+version = "0.0.0"
+description = "Check what a model found in business contracts: answer, confidence and source passage."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+    "dash>=4.5.2",
+    "dash-ag-grid>=35.3.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "clause_review"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "PTH", "RUF", "D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Test names say what they check.
+"tests/*" = ["D"]
+
+[tool.mypy]
+strict = true
+packages = ["clause_review", "tests"]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+# The package ships no type information.
+module = "dash_ag_grid"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --strict-config"
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["clause_review"]
+branch = true
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+]

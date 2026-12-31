@@ -1,0 +1,77 @@
+:root {
+  --ink: #1d2433;
+  --ink-soft: #4a5468;
+  --paper: #ffffff;
+  --background: #f3f5f8;
+  --line: #d5dae3;
+  --mark: #ffe08a;
+  --notice: #e6eefb;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+.page {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+header p {
+  margin: 0.25rem 0 0;
+  color: var(--ink-soft);
+}
+
+header .notice {
+  display: inline-block;
+  margin: 0.75rem 0 1.25rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 0.3rem;
+  background: var(--notice);
+  color: var(--ink);
+}
+
+main {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.panel {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--paper);
+}
+
+.contract-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+mark {
+  padding: 0.1rem 0;
+  background: var(--mark);
+  color: inherit;
+}
+
+@media (max-width: 50rem) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
