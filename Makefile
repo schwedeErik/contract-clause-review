@@ -1,7 +1,10 @@
-.PHONY: run check format lint types test build fix
+.PHONY: run score check format lint types test build fix
 
 run: ## Start the app on http://127.0.0.1:8050
 	uv run python -m clause_review
+
+score: ## Print the model's error rate per clause type, from the files in data/
+	uv run python -m clause_review.score
 
 check: format lint types test build ## Run every check that GitHub Actions runs
 
