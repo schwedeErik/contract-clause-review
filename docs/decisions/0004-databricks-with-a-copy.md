@@ -84,8 +84,8 @@ Option 3 for the time, and option 2 for the data.
 - The connector's client needs about 86 MB by itself
   (`/usr/bin/time -f "%M kB" .venv/bin/python -c "import databricks.sql.client"`). It is loaded with
   the first connection, so an app without settings does not pay for it.
-- After ten quiet minutes the warehouse stops. The next click then waits IDLE and gets the file, and
-  Databricks is back about a minute later.
+- After ten quiet minutes the warehouse stops. The next click then waits 3 seconds and gets the file,
+  and the warehouse starts again. The first click after the pause of a minute brings Databricks back.
 - While a page is open, it asks the app once a minute for the active source, because another visitor
   can be the one who notices a fault. That keeps the free host awake, but only if Databricks is set
   up, and it does not ask Databricks.
