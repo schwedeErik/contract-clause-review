@@ -49,7 +49,7 @@ mypy_path = "src"
 
 [[tool.mypy.overrides]]
 # The packages ship no type information.
-module = ["dash_ag_grid", "plotly.*"]
+module = ["axe_playwright_python.*", "dash_ag_grid", "plotly.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
@@ -80,6 +80,7 @@ branch = true
 
 [dependency-groups]
 dev = [
+    "axe-playwright-python>=0.1.10",
     "mypy>=2.5.0",
     # Each version needs a browser of its own, so an update also downloads a new one.
     "playwright==1.66.0",

@@ -166,8 +166,8 @@ def _grid(answers: Sequence[Answer]) -> Component:
             },
             # Narrower than usual, so a small screen has room for three columns.
             "theme": {"function": "themeQuartz.withParams({cellHorizontalPadding: 10})"},
-            # The arrow keys move between the cells. Tab leaves the list, so the contract is a
-            # single step away.
+            # The arrow keys move between the cells. Tab leaves the list and goes on to the buttons
+            # and the contract.
             "tabToNextCell": {"function": "false"},
         },
         style={"height": "100%"},

@@ -1,4 +1,4 @@
-"""The charts of the overview page."""
+"""The two charts of the overview page that compare the clause types."""
 
 from collections import defaultdict
 from collections.abc import Sequence
