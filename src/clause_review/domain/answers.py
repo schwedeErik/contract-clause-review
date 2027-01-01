@@ -52,3 +52,16 @@ class Answer:
         """Reject a confidence that is not a share."""
         if not 0 <= self.confidence <= 1:
             raise ValueError(f"Confidence must be between 0 and 1, got {self.confidence}.")
+
+
+def check_passage(contract_text: str, passage: Passage) -> None:
+    """Check that a contract contains a passage at its position.
+
+    Raises:
+        ValueError: If there is other text or nothing. Showing a different passage than the one
+            that was meant would mislead the reviewer.
+    """
+    if contract_text[passage.start : passage.end] != passage.text:
+        raise ValueError(
+            f"The contract text at {passage.start}-{passage.end} is not the passage's text."
+        )

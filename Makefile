@@ -1,10 +1,13 @@
-.PHONY: run score viewer viewer-build check check-python check-viewer format lint types test build image fix
+.PHONY: run data score viewer viewer-build check check-python check-viewer format lint types test build image fix
 
 # What the app needs from the build of viewer/.
 VIEWER_FILES = ContractViewer.py contract_viewer.min.js contract_viewer.css
 
 run: ## Start the app on http://127.0.0.1:8050
 	uv run python -m clause_review
+
+data: ## Download CUAD and write its contracts and expert labels to data/
+	uv run python -m clause_review.prepare_data
 
 score: ## Print the model's error rate per clause type, from the files in data/
 	uv run python -m clause_review.score
