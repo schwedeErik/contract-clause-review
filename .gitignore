@@ -19,6 +19,7 @@ node_modules/
 # Local settings and downloads
 .env
 /data/raw/
+/data/progress.duckdb*
 /models/
 
 # Test artefacts
