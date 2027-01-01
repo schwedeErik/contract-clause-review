@@ -59,6 +59,17 @@ def test_read_after_an_error_uses_a_new_connection(
     assert [connection.closed for connection in warehouse.connections] == [True, False]
 
 
+def test_closed_repository_can_be_used_again(
+    repository: DatabricksRepository, warehouse: FakeWarehouse
+) -> None:
+    repository.close()
+    repository.contract_digests()
+    repository.close()
+    repository.contract_digests()
+
+    assert [connection.closed for connection in warehouse.connections] == [True, False]
+
+
 @pytest.mark.parametrize("connected", [True, False])
 @pytest.mark.parametrize(
     "error",

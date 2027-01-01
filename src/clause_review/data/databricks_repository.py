@@ -91,6 +91,11 @@ class DatabricksRepository:
         """
         return dict(self._read(f"SELECT contract_id, sha2(text, 256) FROM {self._contracts}"))
 
+    def close(self) -> None:
+        """End the connection, if there is one. A later read opens a new one."""
+        with self._lock:
+            self._disconnect()
+
     def _read(self, statement: str, **values: str) -> list[tuple[Any, ...]]:
         with self._lock:
             try:
@@ -104,10 +109,8 @@ class DatabricksRepository:
 
     def _connected_cursor(self) -> Cursor:
         if self._cursor is None:
-            if self._connection is not None:
-                # Not right after the error: closing can take long, and somebody was waiting then.
-                self._connection.close()
-                self._connection = None
+            # Not right after the error: closing can take long, and somebody was waiting then.
+            self._disconnect()
             self._connection = open_connection(
                 self._settings,
                 _retry_stop_after_attempts_duration=REQUEST_SECONDS,
@@ -115,6 +118,11 @@ class DatabricksRepository:
             )
             self._cursor = self._connection.cursor()
         return self._cursor
+
+    def _disconnect(self) -> None:
+        if self._connection is not None:
+            self._connection.close()
+        self._connection = self._cursor = None
 
 
 def _run(cursor: Cursor, statement: str, values: dict[str, str]) -> list[tuple[Any, ...]]:

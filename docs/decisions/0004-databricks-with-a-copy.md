@@ -14,16 +14,17 @@ should read from Databricks, but the page has to work without it:
 
 | | Full processor | A tenth |
 |---|---:|---:|
-| Load the connector | LOADFULL | LOADSLOW |
-| Connect and read all answers | CONNFULL | CONNSLOW |
-| Read one contract from Databricks, median | READFULL | READSLOW |
-| Read one contract from Databricks, slowest of 102 | MAXFULL | MAXSLOW |
-| Read one contract from the files, median | FILEFULL | FILESLOW |
+| Load the connector | 1.4 s | 14.8 s |
+| Connect and read all answers | 2.2 s | 5.7 s |
+| Read one contract from Databricks, median | 0.28 s | 0.52 s |
+| Read one contract from Databricks, slowest of 102 | 2.25 s | 3.41 s |
+| Read one contract from the files, median | 0.03 s | 0.21 s |
 
 `make compare-databricks` prints these times, and
 `systemd-run --user --scope -p CPUQuota=10% make compare-databricks` does it with a tenth of a
 processor (Linux). Measured on a laptop on 31 December 2026, with a running warehouse. When the
-warehouse had stopped, the whole check took COLD.
+warehouse had stopped, the whole check took 12.4 s (timed once, at full speed, with the connector
+already loaded).
 
 - **The server loads the app and then forks** (gunicorn with `--preload`) and answers with four
   threads. A connection does not survive a fork, and two threads must not share one.
@@ -56,8 +57,10 @@ Option 3 for the time, and option 2 for the data.
   from Databricks from then on.
 - **Each contract is checked again.** The tables can be loaded again at any time, so the text that
   arrives must have the SHA-256 of the file's text. Otherwise the file is shown.
-- **A visitor waits at most 3 seconds.** That is about three times the slowest read above. After
-  that, or after any error, the file answers, and the app stays with the files.
+- **A visitor waits at most 3 seconds.** That is several times the usual read. After that, or after
+  any error, the file answers, and the app stays with the files. A rare read on a healthy warehouse
+  takes longer, as the table shows. Then the visitor gets the same text from the file, which is
+  better than a longer wait each time Databricks is really away.
 - **The pause before the next check** is one minute after a failure and doubles up to an hour. It
   starts again at one minute only after a visitor got a contract from Databricks in time. So a short
   fault ends soon, a used-up quota is asked about once an hour, and a host that is too slow does not

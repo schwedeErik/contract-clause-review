@@ -37,7 +37,7 @@ Click **Generate new token**. Free Edition allows these tokens.
 | Scope type | **Other APIs** | **BI Tools** |
 | Scope | `sql` with **Full access** | `sql:restricted-query`, which this type adds by itself |
 | Allows | every SQL statement, also changes to warehouses | only queries; `INSERT`, `CREATE` and `DROP` fail |
-| Lifetime | 1 day, and a new one for the next load | 90 days, or as long as the app should use it |
+| Lifetime | 1 day, and a new one for the next load | 90 days, and then a new one |
 
 - `sql` comes with **Restricted query** selected, which cannot load. Change it to **Full access**.
 - If the page offers **Auto-scope tokens**, turn it off. Such a token can do everything at first.

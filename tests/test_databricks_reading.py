@@ -7,6 +7,7 @@ import os
 import time
 from collections import Counter
 from collections.abc import Callable
+from contextlib import closing
 from functools import partial
 from importlib import import_module
 from pathlib import Path
@@ -35,8 +36,11 @@ SETTINGS = workspace()
 @pytest.mark.skipif(SETTINGS is None, reason="needs the DATABRICKS_ settings")
 def test_real_tables_hold_what_the_files_hold_and_answer_in_time() -> None:
     assert SETTINGS is not None
-    files, tables = ParquetRepository(DATA_FOLDER), DatabricksRepository(SETTINGS)
+    with closing(DatabricksRepository(SETTINGS)) as tables:
+        compare_and_time(tables, ParquetRepository(DATA_FOLDER))
 
+
+def compare_and_time(tables: DatabricksRepository, files: ParquetRepository) -> None:
     _, loading = timed(lambda: import_module("databricks.sql.client"))
     answers, connecting = timed(tables.list_answers)
     labels = tables.list_labels()
