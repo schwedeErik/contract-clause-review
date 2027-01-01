@@ -110,6 +110,16 @@ always says "no clause found".
 - **Nothing was tuned on these contracts.** A higher limit for showing a passage would probably
   lower the error rate, but choosing it here would make the numbers look better than they are.
 
+## Databricks
+
+```bash
+make databricks   # load contracts, answers and labels into three tables
+```
+
+The command replaces the tables in one transaction: all rows or none. It needs a workspace and a
+token. [docs/databricks.md](docs/databricks.md) has the setup for the Free Edition, the meaning of
+each column and the reasons for this way of loading. The app does not read these tables yet.
+
 ## Run the Docker image
 
 With Docker you need neither uv nor Python:
@@ -152,6 +162,7 @@ downloads a browser for them, which takes 300 MB on the disk.
 
 ```bash
 make check        # format, lint, types, tests and build
+make check-databricks  # test the loading in a real workspace, needs the settings
 make check-model  # test the code around the model, installs PyTorch first
 make image        # build the Docker image and check it with the limits of the free host
 make fix          # format the code and repair what the linter can repair
