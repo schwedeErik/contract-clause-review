@@ -15,7 +15,7 @@ import duckdb
 from clause_review.data.cuad import CuadError, fetch_archive, read_questions
 from clause_review.data.parquet import read_contracts, write_answers
 from clause_review.data.progress import Progress
-from clause_review.domain.answers import Answer, Contract
+from clause_review.domain.answers import Answer, Contract, check_passage
 from clause_review.domain.candidates import Reading, choose_answer
 from clause_review.domain.settings import Settings
 from clause_review.domain.windows import Token
@@ -140,11 +140,12 @@ def _answer(
 
 
 def _require_exact_position(text: str, answer: Answer) -> None:
-    passage = answer.passage
-    if passage and text[passage.start : passage.end] != passage.text:
-        raise WrongPositionError(
-            f"{answer.answer_id}: the contract has another text at {passage.start}-{passage.end}."
-        )
+    if answer.passage is None:
+        return
+    try:
+        check_passage(text, answer.passage)
+    except ValueError as error:
+        raise WrongPositionError(f"{answer.answer_id}: {error}") from error
 
 
 def _read_threads() -> int | None:

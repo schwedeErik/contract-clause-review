@@ -118,7 +118,9 @@ def test_a_passage_at_the_wrong_position_stops_the_run(tmp_path: Path) -> None:
     with Progress(tmp_path / "progress.duckdb", "run") as progress:
         progress.save(wrong)
 
-    with pytest.raises(WrongPositionError, match=r"a-governing-law: .* another text at 2-7"):
+    with pytest.raises(
+        WrongPositionError, match="a-governing-law: The contract text at 2-7 is not"
+    ):
         run(WordModel(), tmp_path)
 
 
