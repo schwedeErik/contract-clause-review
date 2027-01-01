@@ -15,7 +15,8 @@ from clause_review.domain.settings import Settings
 from clause_review.domain.windows import Token, split_into_windows, split_words
 from clause_review.model.archive import ModelFiles
 
-_BATCH_SIZE = 4
+# How many windows are read at once. It changes the speed, not the answers.
+_BATCH_SIZES = {"cpu": 4, "cuda": 32}
 # Saved by older versions of Transformers. It holds the numbers 0 to 513 and nothing learned.
 _OBSOLETE_WEIGHT = "roberta.embeddings.position_ids"
 
@@ -32,12 +33,13 @@ class CuadRoberta:
     """
 
     def __init__(self, files: ModelFiles, settings: Settings) -> None:
-        """Load the tokenizer and the weights.
+        """Load the tokenizer and the weights. Uses a graphics card if PyTorch finds one.
 
         Raises:
             RuntimeError: If the weights do not fit the model exactly.
         """
         self._settings = settings
+        self._device = "cuda" if torch.cuda.is_available() else "cpu"
         self._tokenizer = Tokenizer(BPE(vocab=files.vocabulary, merges=files.merges))
         self._tokenizer.pre_tokenizer = ByteLevel(add_prefix_space=False)
         self._start = files.vocabulary["<s>"]
@@ -49,7 +51,7 @@ class CuadRoberta:
         weights.pop(_OBSOLETE_WEIGHT, None)
         self._model = RobertaForQuestionAnswering(RobertaConfig.from_dict(files.config))
         self._model.load_state_dict(weights, strict=True)
-        self._model.eval()
+        self._model.to(self._device).eval()
 
     def tokenize(self, text: str) -> list[Token]:
         """Split a contract into tokens that know the position of their word.
@@ -74,7 +76,7 @@ class CuadRoberta:
         windows = split_into_windows(len(tokens), size, self._settings.stride)
 
         readings = []
-        for batch in batched(windows, _BATCH_SIZE):
+        for batch in batched(windows, _BATCH_SIZES[self._device]):
             inputs = [
                 [*before, *(tokens[index].token_id for index in window), self._end]
                 for window in batch
@@ -90,7 +92,9 @@ class CuadRoberta:
         the others. They cannot become an answer, but they can use up places among the best.
         """
         length = self._settings.max_input_tokens
-        input_ids = torch.tensor([ids + [self._padding] * (length - len(ids)) for ids in inputs])
+        input_ids = torch.tensor(
+            [ids + [self._padding] * (length - len(ids)) for ids in inputs], device=self._device
+        )
         with torch.inference_mode():
             output = self._model(
                 input_ids=input_ids, attention_mask=(input_ids != self._padding).long()

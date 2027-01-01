@@ -61,7 +61,8 @@ Two things differ on purpose:
   mark the passage.
 
 Questions longer than 64 tokens lose their end. That is the authors' default, so the model was
-trained with the same shortened questions.
+trained with the same shortened questions. It affects Change Of Control, whose question stops in
+the middle, and Cap On Liability, which loses its last token.
 
 ## Consequences
 
