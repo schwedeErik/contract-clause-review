@@ -33,6 +33,20 @@ CUAD is published by The Atticus Project under
 [CUAD: An Expert-Annotated NLP Dataset for Legal Contract Review](https://arxiv.org/abs/2103.06268),
 2021.
 
+## Scoring
+
+```bash
+make score   # error rate per clause type, with the number of answers and the kinds of error
+```
+
+An answer is right if it shares enough words with a passage that the experts marked: at least half
+of all words in the two texts. "No clause found" is right if the experts marked nothing. The rule
+comes from the authors of [CUAD](https://github.com/TheAtticusProject/cuad).
+[The decision record](docs/decisions/0001-scoring-rule.md) explains it and what it hides.
+
+The command reads `data/answers.parquet` and `data/labels.parquet`. The answers are not in the
+repository yet, so there are no results to show.
+
 ## Run the Docker image
 
 With Docker you need neither uv nor Python:
@@ -69,7 +83,7 @@ GitHub Actions runs `make check` and `make image` on every pull request.
 | Folder | Job |
 |---|---|
 | `src/clause_review/domain` | Contracts, answers and rules. Imports no framework. |
-| `src/clause_review/data` | Reads and writes contracts, answers and labels. |
+| `src/clause_review/data` | Reads and writes contracts, answers and expert labels. |
 | `src/clause_review/ui` | The Dash page. |
 | `scripts` | The check of the Docker image. |
 

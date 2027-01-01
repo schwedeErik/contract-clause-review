@@ -1,10 +1,13 @@
-.PHONY: run data check format lint types test build image fix
+.PHONY: run data score check format lint types test build image fix
 
 run: ## Start the app on http://127.0.0.1:8050
 	uv run python -m clause_review
 
 data: ## Download CUAD and write its contracts and expert labels to data/
 	uv run python -m clause_review.prepare_data
+
+score: ## Print the model's error rate per clause type, from the files in data/
+	uv run python -m clause_review.score
 
 check: format lint types test build ## Run every check except the Docker image
 
