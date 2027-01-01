@@ -7,7 +7,7 @@ from dash.development.base_component import Component
 
 from clause_review.domain.answers import Answer
 from clause_review.domain.calibration import SMALL_GROUP, ConfidenceGroup, group_by_confidence
-from clause_review.domain.scoring import Outcome, Question
+from clause_review.domain.scoring import Outcome, Question, tally
 from clause_review.domain.triage import UNCERTAIN_BELOW, count_by_clause_type
 from clause_review.ui.calibration_chart import calibration_chart
 from clause_review.ui.chart import (
@@ -16,17 +16,60 @@ from clause_review.ui.chart import (
     confidence_chart,
 )
 from clause_review.ui.filters import Result, review_link
+from clause_review.ui.mode import chart_in_both_modes
 from clause_review.ui.wording import FOUND, NOT_FOUND, UNCERTAIN, group_text
 
 ATTENTION_CHART_ID = "attention-chart"
+_CALIBRATION_CHART_ID = "calibration-chart"
+_CONFIDENCE_CHART_ID = "confidence-chart"
+CHART_IDS = (ATTENTION_CHART_ID, _CALIBRATION_CHART_ID, _CONFIDENCE_CHART_ID)
+
+_CHART_HEIGHT = "31rem"
 
 
 def overview(answers: Sequence[Answer], outcomes: Mapping[Question, Outcome]) -> list[Component]:
     """Return the panels of the overview page. `outcomes` says which answers are right."""
     return [
-        html.Section([*_attention(answers), _table(answers)], className="panel"),
+        html.Section(_result(outcomes), className="result"),
+        html.Section(_attention(answers), className="panel"),
         html.Section(_calibration(answers, outcomes), className="panel"),
         html.Section(_confidence(answers), className="panel wide"),
+    ]
+
+
+def _result(outcomes: Mapping[Question, Outcome]) -> list[Component]:
+    """Return how often the model is right, as a sentence and as one bar with all answers."""
+    counted = tally(outcomes.values())
+    clause_types = {question.clause_type for question in outcomes}
+    contracts = {question.contract_id for question in outcomes}
+    parts = {
+        "right": (counted.answers - counted.errors, "right"),
+        "false-find": (counted.counts[Outcome.FALSE_FIND], "found a clause that is not there"),
+        "wrong-passage": (counted.counts[Outcome.WRONG_PASSAGE], "marked the wrong passage"),
+        "missed-clause": (counted.counts[Outcome.MISSED_CLAUSE], "missed a clause"),
+    }
+    return [
+        html.H2(f"The model is right in {parts['right'][0]} of {counted.answers} answers"),
+        html.P(
+            f"It looked for {len(clause_types)} clause types in {len(contracts)} real, public "
+            "contracts. Legal experts marked the same contracts, so each answer can be compared "
+            "with theirs."
+        ),
+        # The list below says the same in words.
+        html.Div(
+            [
+                html.Div(className=f"part {name}", style={"flexGrow": number})
+                for name, (number, _) in parts.items()
+                if number
+            ],
+            className="parts",
+        ),
+        html.Ul(
+            [
+                html.Li([html.Span(className=f"part {name}"), html.Strong(number), f" {text}"])
+                for name, (number, text) in parts.items()
+            ]
+        ),
     ]
 
 
@@ -38,9 +81,15 @@ def _attention(answers: Sequence[Answer]) -> list[Component]:
             "other candidates in the contract together weigh more than the chosen one. "
             "“No clause found” can be right, because many contracts do not have every clause."
         ),
-        html.P("Select a bar, or a number in the table, to see these answers."),
-        _graph(attention_chart(answers), ATTENTION_CHART_ID),
+        html.P("Select a bar, or a number in the table, to open these answers."),
+        chart_in_both_modes(attention_chart(answers), ATTENTION_CHART_ID, _CHART_HEIGHT),
+        _as_table(_table(answers)),
     ]
+
+
+def _as_table(*content: Component) -> Component:
+    """Return the numbers of a chart, closed at first."""
+    return html.Details([html.Summary("Show as a table"), *content])
 
 
 def _table(answers: Sequence[Answer]) -> Component:
@@ -86,21 +135,20 @@ def _calibration(
         )
 
     by_result = {FOUND: groups(found=True), NOT_FOUND: groups(found=False)}
-    right = sum(outcome.is_right for outcome in outcomes.values())
     return [
         html.H2("Confidence and right answers"),
         html.P(
-            f"Legal experts marked the same contracts. Measured against them, {right} of "
-            f"{len(outcomes)} answers are right. A dot is the share of right answers in a group "
-            "with similar confidence, and its line is the 95% interval: where the share may "
-            "plausibly lie."
+            "A dot is the share of right answers in a group with similar confidence, and its line "
+            "is the 95% interval: where the share may plausibly lie."
         ),
         html.P(
             "If the confidence were the chance of being right, the dots would lie on the grey bars."
         ),
-        _graph(calibration_chart(by_result), "calibration-chart", height="32rem"),
-        _calibration_table(by_result),
-        html.P(f"* Fewer than {SMALL_GROUP} answers, so the share is weak evidence."),
+        chart_in_both_modes(calibration_chart(by_result), _CALIBRATION_CHART_ID, _CHART_HEIGHT),
+        _as_table(
+            _calibration_table(by_result),
+            html.P(f"* Fewer than {SMALL_GROUP} answers, so the share is weak evidence."),
+        ),
     ]
 
 
@@ -148,17 +196,5 @@ def _confidence(answers: Sequence[Answer]) -> list[Component]:
             "candidates in the same contract. It is not the chance that the answer is right. "
             "On top are the clauses whose passages have the lowest median confidence."
         ),
-        _graph(confidence_chart(answers), "confidence-chart"),
+        chart_in_both_modes(confidence_chart(answers), _CONFIDENCE_CHART_ID, _CHART_HEIGHT),
     ]
-
-
-def _graph(figure: object, component_id: str, height: str = "25rem") -> Component:
-    graph: Component = dcc.Graph(
-        id=component_id,
-        figure=figure,
-        responsive=True,
-        config={"displayModeBar": False},
-        # Plotly takes the height from here, a class comes too late.
-        style={"height": height},
-    )
-    return graph

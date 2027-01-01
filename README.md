@@ -10,14 +10,15 @@ It shows real data: 102 public contracts, and what a published RoBERTa model ans
 clause types in each of them. Legal experts marked the same contracts, so the app can also show how
 often the model is right.
 
-![The review page: the filtered list on the left, the marked source passage on the right](docs/images/review.jpg)
+![The review page in the dark mode: the filtered list on the left, the marked source passage on the right](docs/images/review.jpg)
 
-![The overview: answers without a clause and uncertain ones, and the confidence against right answers](docs/images/overview.jpg)
+![The overview in the light mode: how many answers are right, which ones found no clause or are uncertain, and the confidence against right answers](docs/images/overview.jpg)
 
-- **Overview** shows where the model found nothing or is uncertain, and how often it is right. A
+- **Overview** shows how often the model is right, and where it found nothing or is uncertain. A
   click on a bar or a number opens these answers in the list.
 - **Review** lists all answers, the lowest confidence first. Beside the list is the contract, with the
   source passage marked and in view. Each answer can be accepted or rejected.
+- **Light and dark mode:** the app starts in the mode of the system, and a switch changes it.
 
 ## Quick start
 
@@ -95,7 +96,7 @@ flowchart TB
 |---|---|
 | `src/clause_review/domain` | Contracts, answers and rules. Imports no framework. |
 | `src/clause_review/data` | Reads and writes contracts, answers and expert labels. |
-| `src/clause_review/ui` | The Dash pages. All charts share `chart_template.py`. |
+| `src/clause_review/ui` | The Dash pages. All charts share `chart_template.py`, which has the colours for both modes. |
 | `src/clause_review/model` | Reads the published model and runs it. Not used by the app. |
 | `viewer` | The contract viewer and the visitor's decisions, in React and TypeScript, with their tests. |
 | `src/contract_viewer` | Both as Dash uses them from Python. Built from `viewer`. |
@@ -173,3 +174,7 @@ describes them and their changes:
   2021.
 - The answers come from a model by the same authors:
   [CUAD Finetuned Models](https://zenodo.org/records/4599830), 2021.
+
+The fonts are [Instrument Sans](https://github.com/Instrument/instrument-sans) and
+[Source Serif 4](https://github.com/adobe-fonts/source-serif), both under the SIL Open Font License.
+Their licences are next to them in `src/clause_review/ui/assets/fonts`.

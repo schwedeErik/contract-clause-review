@@ -1,6 +1,7 @@
 """Checks the look of all charts, also of those that are added later."""
 
 import ast
+import json
 import re
 from collections.abc import Iterator
 from pathlib import Path
@@ -11,18 +12,19 @@ import pytest
 from clause_review import ui
 from clause_review.ui.chart_template import (
     BARS,
+    DARK,
     DOTS,
     FEW_ANSWERS,
     FONT,
-    INK,
-    INK_SOFT,
-    PAPER,
+    IN_DARK_MODE,
+    LIGHT,
     REFERENCE,
     TEMPLATE,
     hollow,
     new_chart,
 )
 from clause_review.ui.contrast import blend, contrast_ratio
+from tests.page_colours import STYLE, page_colours
 
 UI_FOLDER = Path(str(ui.__file__)).parent
 OTHER_MODULES = [path for path in UI_FOLDER.rglob("*.py") if path.name != "chart_template.py"]
@@ -33,17 +35,39 @@ STYLE_NAME = re.compile(
 )
 
 
-def test_text_can_be_read() -> None:
+# What the browser makes of a light colour in each mode.
+MODES = [pytest.param({}, id="light"), pytest.param(IN_DARK_MODE, id="dark")]
+
+
+@pytest.mark.parametrize("colours", MODES)
+def test_text_can_be_read(colours: dict[str, str]) -> None:
     layout = TEMPLATE.layout
 
-    assert contrast_ratio(layout.font.color, layout.paper_bgcolor) >= 4.5
-    assert contrast_ratio(layout.font.color, layout.plot_bgcolor) >= 4.5
-    assert contrast_ratio(layout.hoverlabel.font.color, layout.hoverlabel.bgcolor) >= 4.5
+    for text, background in [
+        (layout.font.color, layout.paper_bgcolor),
+        (layout.font.color, layout.plot_bgcolor),
+        (layout.hoverlabel.font.color, layout.hoverlabel.bgcolor),
+    ]:
+        shown = colours.get(text, text), colours.get(background, background)
+        assert contrast_ratio(*shown) >= 4.5
 
 
+@pytest.mark.parametrize("colours", MODES)
 @pytest.mark.parametrize("mark", [*DOTS.values(), *BARS.values(), REFERENCE, FEW_ANSWERS])
-def test_marks_can_be_seen(mark: dict[str, Any]) -> None:
-    assert contrast_ratio(blend(mark["color"], mark.get("opacity", 1), PAPER), PAPER) >= 3
+def test_marks_can_be_seen(mark: dict[str, Any], colours: dict[str, str]) -> None:
+    colour, panel = (colours.get(name, name) for name in (mark["color"], LIGHT["panel"]))
+
+    assert contrast_ratio(blend(colour, mark.get("opacity", 1), panel), panel) >= 3
+
+
+def test_every_colour_of_a_chart_has_one_for_the_dark_mode() -> None:
+    marks = [*DOTS.values(), *BARS.values(), REFERENCE, FEW_ANSWERS]
+    used = re.findall(r"#[0-9a-f]{6}", json.dumps([TEMPLATE.to_plotly_json(), marks]))
+
+    assert used
+    assert set(used) <= set(IN_DARK_MODE)
+    # Two names with the same light colour could not get different dark ones.
+    assert len(IN_DARK_MODE) == len(LIGHT) == len(DARK)
 
 
 @pytest.mark.parametrize("mark", [mark for mark in BARS.values() if "pattern" in mark])
@@ -65,13 +89,17 @@ def test_only_weak_evidence_is_hollow() -> None:
     assert FEW_ANSWERS["symbol"] == "circle-open"
 
 
-def test_charts_and_page_have_the_same_colours_and_font() -> None:
-    style = (UI_FOLDER / "assets" / "style.css").read_text(encoding="utf-8")
+@pytest.mark.parametrize(("mode", "colours"), [("light", LIGHT), ("dark", DARK)])
+def test_charts_and_page_have_the_same_colours(mode: str, colours: dict[str, str]) -> None:
+    page = page_colours(mode)
 
-    assert f"--ink: {INK};" in style
-    assert f"--ink-soft: {INK_SOFT};" in style
-    assert f"--paper: {PAPER};" in style
-    assert f"font-family: {FONT};" in style
+    assert {name: colours[name] for name in ("ink", "ink-soft", "panel", "line")} == {
+        name: page[name] for name in ("ink", "ink-soft", "panel", "line")
+    }
+
+
+def test_charts_and_page_have_the_same_font() -> None:
+    assert f"--font: {FONT};" in STYLE
 
 
 def test_all_text_has_the_same_font() -> None:

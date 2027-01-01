@@ -107,7 +107,21 @@ def test_overview_says_how_many_answers_are_right(
     layout = app.server.test_client().get("/_dash-layout").get_data(as_text=True)
 
     assert 0 < right < 816
-    assert f"{right} of 816 answers are right" in layout
+    assert f"The model is right in {right} of 816 answers" in layout
+
+
+def test_mode_is_set_once_and_before_anything_is_drawn(app: Dash) -> None:
+    client = app.server.test_client()
+    page = client.get("/").get_data(as_text=True)
+    head, _, body = page.partition("</head>")
+
+    assert head.count("mode.js") == 1
+    assert "mode.js" not in body
+    files = re.findall(r'(?:href|src)="(/assets/[^"?]+)', page)
+    assert len(files) == len(set(files)) == 6
+    for file in files:
+        with client.get(file) as response:
+            assert response.status_code == 200
 
 
 def test_selecting_an_answer_shows_its_passage_in_the_contract(

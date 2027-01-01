@@ -1,6 +1,6 @@
 [project]
 name = "clause-review"
-version = "1.0.0"
+version = "1.1.0"
 description = "Check what a model found in business contracts: answer, confidence and source passage."
 readme = "README.md"
 license = "MIT"

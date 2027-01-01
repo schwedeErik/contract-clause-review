@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 (2027-01-01)
+
+- **A new look.** The list and the contract fill the window side by side, and each one scrolls by
+  itself. The contract has a font for reading. Yellow always means "look here": the marked passage,
+  the selected answer, the current page and the wrong answers.
+- **A light and a dark mode.** The app starts in the mode of the system. A switch in the header
+  changes it, and the browser remembers the choice. Tests check the contrast in both modes.
+- **The result first.** The overview starts with the share of right answers and the three kinds of
+  error. The tables below the charts are closed until somebody opens them.
+
 ## 1.0.0 (2026-12-31)
 
 The same functions as 0.1.0, explained for somebody who sees the project for the first time.

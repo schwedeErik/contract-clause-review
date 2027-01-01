@@ -1,5 +1,6 @@
 """Builds the Dash app and connects the page to the data."""
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -32,7 +33,8 @@ from clause_review.ui.layout import (
     VIEWER_ID,
     page,
 )
-from clause_review.ui.overview import ATTENTION_CHART_ID
+from clause_review.ui.mode import MODE_SCRIPT, follow_mode
+from clause_review.ui.overview import ATTENTION_CHART_ID, CHART_IDS
 from clause_review.ui.source_line import keep_source_line_right
 from clause_review.ui.wording import confidence_text
 
@@ -51,9 +53,13 @@ def create_app(repository: PageRepository) -> Dash:
         title="Contract clause review",
         update_title="",
         assets_folder=str(Path(__file__).parent / "assets"),
+        assets_ignore=re.escape(MODE_SCRIPT),
     )
     # Screen readers choose the pronunciation by it, and Dash leaves it out.
     app.index_string = app.index_string.replace("<html>", '<html lang="en">')
+    # Dash puts its scripts in a footer. For screen readers, the page would have two of them.
+    app.index_string = re.sub(r"<(/?)footer>", r"<\1div>", app.index_string)
+    follow_mode(app, CHART_IDS)
     answers = {answer.answer_id: answer for answer in repository.list_answers()}
     outcomes = judge_all(
         (

@@ -10,6 +10,7 @@ from clause_review.domain.answers import Answer
 from clause_review.domain.scoring import Outcome, Question
 from clause_review.ui.answer_list import ANSWER_LIST_ID, answer_list
 from clause_review.ui.filters import REVIEW_PATH
+from clause_review.ui.mode import mode_switch
 from clause_review.ui.overview import overview
 from clause_review.ui.source_line import source_line
 from contract_viewer import ContractViewer, DecisionBar
@@ -38,28 +39,40 @@ def page(
         children=[
             # Changing the address from a callback must not load the page again.
             dcc.Location(id=ADDRESS_ID, refresh="callback-nav"),
-            _header(source),
+            _header(),
             # Both pages are always there, so the review page keeps its selected answer. They are
             # hidden until the browser has read the address.
             html.Main(overview(answers, outcomes), id=OVERVIEW_ID, hidden=True, tabIndex=-1),
             html.Main(_review(answers), id=REVIEW_ID, hidden=True, tabIndex=-1),
+            _footer(source),
         ],
     )
 
 
 def _review(answers: Sequence[Answer]) -> list[Component]:
     return [
-        html.Section([html.H2("Answers"), *answer_list(answers)], className="panel"),
+        html.Section([html.H2("Answers"), *answer_list(answers)], className="panel answers"),
         # A click on the panel gives it the focus, so the keys of the decision bar work there.
         html.Section(_passage(), id=PASSAGE_PANEL_ID, className="panel passage", tabIndex=-1),
     ]
 
 
-def _header(source: Source) -> Component:
+def _header() -> Component:
     return html.Header(
+        html.Div(
+            [
+                html.H1("Contract clause review"),
+                html.Nav([dcc.Link("Overview", href="/"), dcc.Link("Review", href=REVIEW_PATH)]),
+                *mode_switch(),
+            ],
+            className="bar",
+        )
+    )
+
+
+def _footer(source: Source) -> Component:
+    return html.Footer(
         [
-            html.H1("Contract clause review"),
-            html.P("Check what a model found in a contract, and where it found it."),
             html.P(
                 [
                     "These are real, public contracts from ",
@@ -70,12 +83,9 @@ def _header(source: Source) -> Component:
                     "Contracts and model: ",
                     html.A("CC BY 4.0", href="https://creativecommons.org/licenses/by/4.0/"),
                     ".",
-                    html.Br(),
-                    *source_line(source),
-                ],
-                className="notice",
+                ]
             ),
-            html.Nav([dcc.Link("Overview", href="/"), dcc.Link("Review", href=REVIEW_PATH)]),
+            html.P(source_line(source)),
         ]
     )
 

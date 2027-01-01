@@ -82,6 +82,17 @@ describe("a decision", () => {
     expect(decisionStore.getState().decisions.size).toBe(0);
   });
 
+  it("is shown on its button, and only there", () => {
+    render(page("a"));
+    const pressed = () =>
+      screen.getAllByRole("button").map((button) => button.getAttribute("aria-pressed"));
+    expect(pressed()).toEqual(["false", "false", null]);
+
+    click(/Reject/);
+
+    expect(pressed()).toEqual(["false", "true", null]);
+  });
+
   it("is no longer announced as made after a reset", () => {
     render(page("a"));
     click(/Accept/);

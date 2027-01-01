@@ -164,7 +164,8 @@ def _grid(answers: Sequence[Answer]) -> Component:
                 "checkboxes": False,
                 "enableClickSelection": True,
             },
-            # Narrower than usual, so a small screen has room for three columns.
+            # Narrower than usual, so a small screen has room for three columns. The colours are in
+            # assets/style.css, because they change with the mode.
             "theme": {"function": "themeQuartz.withParams({cellHorizontalPadding: 10})"},
             # The arrow keys move between the cells. Tab leaves the list and goes on to the buttons
             # and the contract.
