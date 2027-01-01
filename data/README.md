@@ -1,15 +1,17 @@
-# Prepared contracts and expert labels
+# Contracts, expert labels and model answers
 
-`make data` writes the Parquet files in this folder.
+`make data` writes the contracts and labels in this folder, `make answers` the answers.
 
 | File | One row per | Columns |
 |---|---|---|
 | `contracts.parquet` | contract | `contract_id`, `title`, `text` |
 | `labels.parquet` | passage marked by the experts | `contract_id`, `clause_type`, `start`, `end`, `text` |
+| `answers.parquet` | contract and clause type | `answer_id`, `contract_id`, `clause_type`, `confidence`, `start`, `end`, `text` |
 
 `start` and `end` are Python string indexes into the contract's `text`, and `end` is exclusive:
-`text[start:end]` is the text of the label. A contract without a row for a clause type is one in
-which the experts marked nothing.
+`text[start:end]` is the text of the label or answer. A contract without a label for a clause type
+is one in which the experts marked nothing. An answer without `start`, `end` and `text` is "no
+clause found".
 
 ## What is in it
 
@@ -40,3 +42,11 @@ The Atticus Project, published under [CC BY 4.0](https://creativecommons.org/lic
 
 Changes: only the test set and eight of the 41 clause types are kept, contracts have a short id,
 and the format is Parquet instead of JSON. Contract texts and labels are unchanged.
+
+The answers come from `roberta-base`, a model that the same authors trained on the other CUAD
+contracts and published under the same licence:
+
+> Dan Hendrycks, Collin Burns, Anya Chen, Spencer Ball. CUAD Finetuned Models. 2021.
+> <https://zenodo.org/records/4599830>
+
+Nobody has corrected them, so many are wrong. `make score` shows how many.

@@ -52,6 +52,12 @@ ignore_missing_imports = true
 module = "contract_viewer.ContractViewer"
 ignore_errors = true
 
+[[tool.mypy.overrides]]
+# Not installed for the checks. Skipping them gives the same result where they are installed.
+module = ["tokenizers.*", "torch.*", "transformers.*"]
+follow_imports = "skip"
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--strict-markers --strict-config"
@@ -70,3 +76,18 @@ dev = [
     "pyyaml>=6.0.5",
     "ruff>=0.17.8",
 ]
+# Only `make answers` needs these. They are in neither the app nor its Docker image.
+model = [
+    "tokenizers>=0.23.3",
+    "torch>=2.16.0",
+    "transformers>=5.27.1",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+# The builds on PyPI bring several gigabytes of CUDA packages on Linux.
+torch = { index = "pytorch-cpu" }
