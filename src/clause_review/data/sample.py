@@ -12,12 +12,12 @@ _SAMPLE_ANSWERS: tuple[tuple[str, float, str | None], ...] = (
     ("Expiration Date", 0.94, "ends on 28 February 2027"),
     ("Governing Law", 0.98, "governed by the laws of Ireland"),
     (
-        "Cap on Liability",
+        "Cap On Liability",
         0.61,
         "each party's total liability under this Agreement is limited to the fees paid in the "
         "twelve months before the claim",
     ),
-    ("Change of Control", 0.83, None),
+    ("Change Of Control", 0.83, None),
 )
 
 

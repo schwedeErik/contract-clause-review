@@ -10,7 +10,7 @@ from typing import Any
 from urllib.request import urlopen
 from zipfile import ZipFile
 
-from clause_review.domain.answers import Contract, Passage, mark_passage
+from clause_review.domain.answers import Contract, Passage, check_passage
 from clause_review.domain.labels import CLAUSE_TYPES, Label
 
 # The only commit that ever changed data.zip.
@@ -116,7 +116,7 @@ def _read_label(contract: Contract, clause_type: str, answer: dict[str, Any]) ->
     text, start = answer["text"], answer["answer_start"]
     try:
         passage = Passage(text=text, start=start, end=start + len(text))
-        mark_passage(contract.text, passage)
+        check_passage(contract.text, passage)
     except ValueError as error:
         raise CuadError(f"Wrong label for {clause_type} in {contract.title}: {error}") from error
     return Label(contract.contract_id, clause_type, passage)

@@ -13,6 +13,8 @@ build/
 
 # Node
 node_modules/
+/viewer/contract_viewer/
+/viewer/coverage/
 
 # Local settings and downloads
 .env

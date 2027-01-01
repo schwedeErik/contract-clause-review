@@ -20,10 +20,12 @@ requires = ["uv_build>=0.14.0,<0.15"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "clause_review"
+module-name = ["clause_review", "contract_viewer"]
 
 [tool.ruff]
 line-length = 100
+# Written by dash-generate-components.
+extend-exclude = ["src/contract_viewer/ContractViewer.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "PTH", "RUF", "D"]
@@ -37,13 +39,18 @@ convention = "google"
 
 [tool.mypy]
 strict = true
-packages = ["clause_review", "scripts", "tests"]
+packages = ["clause_review", "contract_viewer", "scripts", "tests"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
 # The package ships no type information.
 module = "dash_ag_grid"
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Written by dash-generate-components, which does not type everything.
+module = "contract_viewer.ContractViewer"
+ignore_errors = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -59,5 +66,7 @@ dev = [
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
+    # dash-generate-components needs it.
+    "pyyaml>=6.0.5",
     "ruff>=0.17.8",
 ]
