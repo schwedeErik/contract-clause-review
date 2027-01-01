@@ -1,9 +1,9 @@
-.PHONY: run check format lint types test build fix
+.PHONY: run check format lint types test build image fix
 
 run: ## Start the app on http://127.0.0.1:8050
 	uv run python -m clause_review
 
-check: format lint types test build ## Run every check that GitHub Actions runs
+check: format lint types test build ## Run every check except the Docker image
 
 format:
 	uv run ruff format --check .
@@ -19,6 +19,10 @@ test:
 
 build:
 	uv build --quiet
+
+image: ## Build the Docker image and check it with the limits of the free host
+	docker build --tag clause-review .
+	uv run python -m scripts.check_image clause-review
 
 fix: ## Format the code and repair what the linter can repair
 	uv run ruff format .
