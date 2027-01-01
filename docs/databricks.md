@@ -37,8 +37,7 @@ Click **Generate new token**. Free Edition allows these tokens.
 
 - `sql` comes with **Restricted query** selected, which cannot load. Change it to **Full access**.
 - If the page offers **Auto-scope tokens**, turn it off. Such a token can do everything at first.
-- The documentation does not say whether the upload needs more than `sql`. If only the upload is
-  refused, add the scope `files` with **Full access**.
+- `sql` is enough for the upload too. The scope `files` is not needed.
 - A scope only limits a token. The user behind it also needs the rights in the catalog:
   `USE CATALOG` and `CREATE SCHEMA`, and **Can use** on the warehouse. The schema and what is in it
   then belong to that user.
