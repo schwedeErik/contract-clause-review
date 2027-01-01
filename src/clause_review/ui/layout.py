@@ -5,11 +5,13 @@ from collections.abc import Mapping, Sequence
 from dash import dcc, html
 from dash.development.base_component import Component
 
+from clause_review.data.repository import Source
 from clause_review.domain.answers import Answer
 from clause_review.domain.scoring import Outcome, Question
 from clause_review.ui.answer_list import ANSWER_LIST_ID, answer_list
 from clause_review.ui.filters import REVIEW_PATH
 from clause_review.ui.overview import overview
+from clause_review.ui.source_line import source_line
 from contract_viewer import ContractViewer, DecisionBar
 
 ADDRESS_ID = "address"
@@ -27,14 +29,16 @@ NO_SELECTION_HEADING = "Source passage"
 NO_SELECTION_DETAIL = "Select an answer to see where it comes from."
 
 
-def page(answers: Sequence[Answer], outcomes: Mapping[Question, Outcome]) -> Component:
+def page(
+    answers: Sequence[Answer], outcomes: Mapping[Question, Outcome], source: Source
+) -> Component:
     """Return the overview and the review page. They contain no contract text."""
     return html.Div(
         className="page",
         children=[
             # Changing the address from a callback must not load the page again.
             dcc.Location(id=ADDRESS_ID, refresh="callback-nav"),
-            _header(),
+            _header(source),
             # Both pages are always there, so the review page keeps its selected answer. They are
             # hidden until the browser has read the address.
             html.Main(overview(answers, outcomes), id=OVERVIEW_ID, hidden=True, tabIndex=-1),
@@ -51,7 +55,7 @@ def _review(answers: Sequence[Answer]) -> list[Component]:
     ]
 
 
-def _header() -> Component:
+def _header(source: Source) -> Component:
     return html.Header(
         [
             html.H1("Contract clause review"),
@@ -66,6 +70,8 @@ def _header() -> Component:
                     "Contracts and model: ",
                     html.A("CC BY 4.0", href="https://creativecommons.org/licenses/by/4.0/"),
                     ".",
+                    html.Br(),
+                    *source_line(source),
                 ],
                 className="notice",
             ),

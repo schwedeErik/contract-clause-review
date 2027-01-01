@@ -2,26 +2,24 @@
 
 from pathlib import Path
 
-from clause_review.data.rows import DataFileError, parse_passage, read_rows
+from clause_review.data.repository import Source
+from clause_review.data.rows import LIST_ANSWERS, DataFileError, parse_answers, read_rows
 from clause_review.data.scoring_input import read_labels
 from clause_review.domain.answers import Answer, Contract, Passage
 from clause_review.domain.scoring import Question
 
-# A left join, so an answer about a contract that is not there is noticed and not left out.
-# Parquet stores each column on its own, so this does not read the contract texts.
-_LIST_ANSWERS = """
-    SELECT
-        answer_id, answers.contract_id, contracts.title, clause_type, confidence,
-        "start", "end", answers.text
-    FROM read_parquet($file1) AS answers
-    LEFT JOIN read_parquet($file2) AS contracts USING (contract_id)
-    ORDER BY answer_id
-"""
+_LIST_ANSWERS = LIST_ANSWERS.format(
+    answers="read_parquet($file1)", contracts="read_parquet($file2)"
+)
 _GET_CONTRACT = "SELECT title, text FROM read_parquet($file1) WHERE contract_id = $contract_id"
+_CONTRACT_DIGESTS = "SELECT contract_id, sha256(text) FROM read_parquet($file1)"
 
 
 class ParquetRepository:
-    """A `ReviewRepository` over `contracts.parquet`, `answers.parquet` and `labels.parquet`."""
+    """Reads `contracts.parquet`, `answers.parquet` and `labels.parquet`.
+
+    It is a `PageRepository`, and a `ComparableRepository` for the comparison with Databricks.
+    """
 
     def __init__(self, folder: Path) -> None:
         """Remember the folder. The files are opened for each call and never kept in memory."""
@@ -35,16 +33,11 @@ class ParquetRepository:
         Raises:
             DataFileError: If a file cannot be read or a row is not a possible answer.
         """
-        answers: dict[str, Answer] = {}
-        for row in read_rows(_LIST_ANSWERS, self._answers, self._contracts):
-            try:
-                answer = _parse_answer(*row)
-                if answer.answer_id in answers:
-                    raise ValueError("The id occurs twice.")
-            except ValueError as error:
-                raise DataFileError(f"{self._answers}, answer {row[0]}: {error}") from error
-            answers[answer.answer_id] = answer
-        return list(answers.values())
+        rows = read_rows(_LIST_ANSWERS, self._answers, self._contracts)
+        try:
+            return parse_answers(rows)
+        except ValueError as error:
+            raise DataFileError(f"{self._answers}, {error}") from error
 
     def list_labels(self) -> list[tuple[Question, Passage]]:
         """Return all passages the experts marked, with the question each one belongs to.
@@ -67,26 +60,17 @@ class ParquetRepository:
         title, text = rows[0]
         return Contract(contract_id=contract_id, title=title, text=text)
 
+    def contract_digests(self) -> dict[str, str]:
+        """Return the SHA-256 of each contract's text in UTF-8, in hexadecimal, by contract id.
 
-def _parse_answer(
-    answer_id: str | None,
-    contract_id: str | None,
-    contract_title: str | None,
-    clause_type: str | None,
-    confidence: float | None,
-    start: int | None,
-    end: int | None,
-    text: str | None,
-) -> Answer:
-    if not answer_id or not contract_id or not clause_type or confidence is None:
-        raise ValueError("The id, the contract, the clause type or the confidence is missing.")
-    if contract_title is None:
-        raise ValueError(f"There is no contract {contract_id}.")
-    return Answer(
-        answer_id=answer_id,
-        contract_id=contract_id,
-        contract_title=contract_title,
-        clause_type=clause_type,
-        confidence=confidence,
-        passage=parse_passage(start, end, text),
-    )
+        Raises:
+            DataFileError: If the file cannot be read.
+        """
+        return dict(read_rows(_CONTRACT_DIGESTS, self._contracts))
+
+    def source(self) -> Source:
+        """Return that the files are the only source."""
+        return Source.FILES
+
+    def prepare(self) -> None:
+        """Do nothing, because files are always ready."""

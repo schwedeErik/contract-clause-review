@@ -1,13 +1,16 @@
 """Connects to a Databricks SQL warehouse with settings from the environment."""
 
+import logging
 import re
 from collections.abc import Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from typing import IO, Protocol
 
 from databricks import sql
 from urllib3.exceptions import HTTPError
+
+from clause_review.data.repository import RepositoryError
 
 # The connector's own limit is 15 minutes, which is a long wait after a typing error in the host.
 RETRY_SECONDS = 120
@@ -31,7 +34,7 @@ class SettingsError(Exception):
     """A setting is missing or cannot be right. The message never holds its value."""
 
 
-class DatabricksError(Exception):
+class DatabricksError(RepositoryError):
     """Databricks refused something or could not be reached. The message holds no secrets."""
 
 
@@ -70,11 +73,20 @@ class Settings:
 class Cursor(Protocol):
     """The part of the connector's cursor that is used here."""
 
-    def execute(self, operation: str, *, input_stream: IO[bytes] | None = None) -> object:
-        """Run one statement. `PUT` uploads the stream."""
+    def execute(
+        self,
+        operation: str,
+        parameters: dict[str, str] | None = None,
+        *,
+        input_stream: IO[bytes] | None = None,
+    ) -> object:
+        """Run one statement. It names its parameters `:name`. `PUT` uploads the stream."""
 
     def fetchall(self) -> Sequence[Sequence[object]]:
         """Return all rows of the last query."""
+
+    def cancel(self) -> None:
+        """Stop the running statement. Another thread may call this."""
 
     def close(self) -> None:
         """Free what the server holds for this cursor."""
@@ -86,6 +98,9 @@ class Connection(Protocol):
     def cursor(self) -> Cursor:
         """Open a cursor."""
 
+    def close(self) -> None:
+        """End the session. Does not raise an error if Databricks cannot be reached."""
+
 
 @contextmanager
 def connect(settings: Settings) -> Iterator[Connection]:
@@ -95,21 +110,36 @@ def connect(settings: Settings) -> Iterator[Connection]:
         DatabricksError: If connecting or a statement inside the block fails.
     """
     try:
-        with sql.connect(
-            server_hostname=settings.host,
-            http_path=settings.http_path,
-            access_token=settings.token,
-            # It would send usage data and error texts to an address that a token for SQL alone
-            # does not need to reach.
-            enable_telemetry=False,
-            _retry_stop_after_attempts_duration=RETRY_SECONDS,
+        with closing(
+            open_connection(settings, _retry_stop_after_attempts_duration=RETRY_SECONDS)
         ) as connection:
             yield connection
     except (sql.Error, HTTPError, OSError) as error:
         # "from None", because a traceback would print the original text.
-        raise DatabricksError(_without_secrets(str(error), settings.token)) from None
+        raise without_secrets(error, settings) from None
 
 
-def _without_secrets(message: str, token: str) -> str:
-    """Remove the token and the signatures of upload addresses."""
-    return re.sub(r"\?\S*=\S*", "?***", message.replace(token, "***"))
+def open_connection(settings: Settings, **options: float) -> Connection:
+    """Open a connection that the caller closes. The options are those of the connector.
+
+    Errors come as the connector raises them, so they can hold the token. Turn them into safe ones
+    with `without_secrets`.
+    """
+    # The connector also raises every error that it logs, and its log lines can hold secrets.
+    logging.getLogger("databricks.sql").setLevel(logging.CRITICAL)
+    connection: Connection = sql.connect(
+        server_hostname=settings.host,
+        http_path=settings.http_path,
+        access_token=settings.token,
+        # It would send usage data and error texts to an address that a token for SQL alone
+        # does not need to reach.
+        enable_telemetry=False,
+        **options,
+    )
+    return connection
+
+
+def without_secrets(error: Exception, settings: Settings) -> DatabricksError:
+    """Return an error without the token and the signatures of upload addresses."""
+    message = (str(error) or type(error).__name__).replace(settings.token, "***")
+    return DatabricksError(re.sub(r"\?\S*=\S*", "?***", message))

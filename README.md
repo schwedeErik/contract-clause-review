@@ -158,12 +158,21 @@ A low confidence can also mean that two similar passages share it, even if both 
 ## Databricks
 
 ```bash
-make databricks   # load contracts, answers and labels into three tables
+make databricks          # load contracts, answers and labels into three tables
+make run                 # read the contracts from there, if .env has the settings
+make compare-databricks  # compare the tables with the files and time the reads
 ```
 
-The command replaces the tables in one transaction: all rows or none. It needs a workspace and a
-token. [docs/databricks.md](docs/databricks.md) has the setup for the Free Edition, the meaning of
-each column and the reasons for this way of loading. The app does not read these tables yet.
+Loading replaces the tables in one transaction: all rows or none. It needs a workspace and a token.
+[docs/databricks.md](docs/databricks.md) has the setup for the Free Edition, the meaning of each
+column and the reasons for this way of loading.
+
+The app works without Databricks. With the settings, it still starts with the Parquet files and checks
+Databricks in the background. It reads contracts from there once Databricks has answered and holds the
+same data. If a read then takes more than three seconds, fails, or the daily quota is used up, the
+file answers, and the app tries Databricks again after a pause. The page says which source is active.
+[The decision record](docs/decisions/0004-databricks-with-a-copy.md) has the reasons and the measured
+times.
 
 ## Run the Docker image
 
@@ -183,7 +192,7 @@ It runs at <https://contract-clause-review-7xon.onrender.com>. Each commit on
 `main` is deployed after its checks have passed.
 
 The free plan stops the app after 15 minutes without visitors, so the first visit can take about a
-minute.
+minute. The app there has no settings for Databricks, so it reads the files in the image.
 
 The plan has 512 MB of memory and a tenth of a processor. `make image` starts the app with these
 limits, loads the page and opens every contract once. The highest values of three runs:
@@ -191,7 +200,7 @@ limits, loads the page and opens every contract once. The highest values of thre
 | | |
 |---|---:|
 | Highest memory use | 143 MB |
-| List of all answers | 390 kB |
+| List of all answers | 401 kB |
 | Opening a contract, median | 27 kB in 0.4 s |
 | Opening the longest contract | 304 kB |
 | Next answer in the same contract | 1 kB |
@@ -207,7 +216,8 @@ downloads a browser for them, which takes 300 MB on the disk.
 
 ```bash
 make check        # format, lint, types, tests and build
-make check-databricks  # test the loading in a real workspace, needs the settings
+make check-databricks    # test the loading in a real workspace, needs the settings
+make compare-databricks  # compare the real tables with data/, needs the settings
 make check-model  # test the code around the model, installs PyTorch first
 make image        # build the Docker image and check it with the limits of the free host
 make fix          # format the code and repair what the linter can repair
