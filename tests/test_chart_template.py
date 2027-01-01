@@ -12,11 +12,14 @@ from clause_review import ui
 from clause_review.ui.chart_template import (
     BARS,
     DOTS,
+    FEW_ANSWERS,
     FONT,
     INK,
     INK_SOFT,
     PAPER,
+    REFERENCE,
     TEMPLATE,
+    hollow,
     new_chart,
 )
 from clause_review.ui.contrast import blend, contrast_ratio
@@ -36,7 +39,7 @@ def test_text_can_be_read() -> None:
     assert contrast_ratio(layout.hoverlabel.font.color, layout.hoverlabel.bgcolor) >= 4.5
 
 
-@pytest.mark.parametrize("mark", [*DOTS.values(), *BARS.values()])
+@pytest.mark.parametrize("mark", [*DOTS.values(), *BARS.values(), REFERENCE, FEW_ANSWERS])
 def test_marks_can_be_seen(mark: dict[str, Any]) -> None:
     assert contrast_ratio(blend(mark["color"], mark.get("opacity", 1), PAPER), PAPER) >= 3
 
@@ -52,6 +55,12 @@ def test_marks_differ_in_more_than_their_colour(marks: dict[str, dict[str, Any]]
     without_colour = [{**mark, "color": None} for mark in marks.values()]
 
     assert all(without_colour.count(mark) == 1 for mark in without_colour)
+
+
+def test_only_weak_evidence_is_hollow() -> None:
+    assert not any(dot["symbol"].endswith("-open") for dot in DOTS.values())
+    assert hollow(DOTS["Clause found"])["symbol"] == "circle-open"
+    assert FEW_ANSWERS["symbol"] == "circle-open"
 
 
 def test_charts_and_page_have_the_same_colours_and_font() -> None:

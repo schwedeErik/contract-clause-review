@@ -7,4 +7,5 @@
 !src
 !data/contracts.parquet
 !data/answers.parquet
+!data/labels.parquet
 **/__pycache__
