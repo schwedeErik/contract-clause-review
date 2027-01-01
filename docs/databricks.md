@@ -3,8 +3,8 @@
 `make databricks` loads the Parquet files in `data/` into three tables. This page explains the
 setup in Databricks Free Edition, the tables, and why they are loaded this way.
 
-**Not tried in a real workspace yet.** The steps and permissions come from the Databricks
-documentation, read on 31 December 2026. The tests use an imitation of Databricks.
+Loading was tried in a Free Edition workspace on 31 December 2026. The token for reading only was
+not: what it allows comes from the Databricks documentation.
 
 ## Setup
 
@@ -25,9 +25,7 @@ If the settings are in another file, add its path: `make databricks ENV_FILE=pat
 ## Tokens
 
 Click your user name, then **Settings**, **Developer**, and **Manage** next to **Access tokens**.
-Click **Generate new token**. The documentation does not say whether Free Edition allows these
-tokens. If the button is missing or refuses, stop here: this project has no other way to sign in
-yet.
+Click **Generate new token**. Free Edition allows these tokens.
 
 | | For loading | For reading only |
 |---|---|---|
