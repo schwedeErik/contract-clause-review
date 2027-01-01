@@ -130,7 +130,7 @@ The free plan stops the app after 15 minutes without visitors, so the first visi
 minute.
 
 The plan has 512 MB of memory and a tenth of a processor. With these limits, the app used
-86 MB at its highest, while the page loaded and every answer was selected once. `make image`
+63 MB at its highest, while the page loaded and every answer was selected once. `make image`
 repeats this measurement.
 
 ## Development
