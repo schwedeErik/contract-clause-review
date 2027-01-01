@@ -11,7 +11,7 @@ import pytest
 
 from clause_review import prepare_data
 from clause_review.data import cuad
-from clause_review.data.cuad import CuadError, fetch_archive, read_test_set
+from clause_review.data.cuad import CuadError, fetch_archive, read_questions, read_test_set
 from clause_review.data.parquet import write_labels
 from clause_review.domain.labels import CLAUSE_TYPES
 from clause_review.prepare_data import prepare
@@ -34,6 +34,7 @@ def document(title: str, text: str, marked: dict[str, list[str]]) -> Document:
                 "qas": [
                     {
                         "id": f"{title}__{clause_type}",
+                        "question": f"What about {clause_type}?",
                         "answers": [
                             {"text": quote, "answer_start": text.index(quote)}
                             for quote in marked.get(clause_type, [])
@@ -185,6 +186,29 @@ def test_a_test_set_that_would_fill_the_memory_is_refused(
 
     with pytest.raises(CuadError, match="too large"):
         read_test_set(write_documents(tmp_path, documents))
+
+
+def test_the_question_for_each_clause_type_is_read(
+    tmp_path: Path, documents: list[Document]
+) -> None:
+    questions = read_questions(write_documents(tmp_path, documents))
+
+    assert questions == {clause_type: f"What about {clause_type}?" for clause_type in CLAUSE_TYPES}
+
+
+def test_two_wordings_of_one_question_are_refused(
+    tmp_path: Path, documents: list[Document]
+) -> None:
+    documents[1]["paragraphs"][0]["qas"][CLAUSE_TYPES.index("Renewal Term")]["question"] = "Else?"
+
+    with pytest.raises(CuadError, match="Renewal Term has 2 different questions"):
+        read_questions(write_documents(tmp_path, documents))
+
+
+@pytest.mark.parametrize("content", ["not json", '{"data": [{"paragraphs": []}]}'])
+def test_questions_in_another_structure_are_refused(tmp_path: Path, content: str) -> None:
+    with pytest.raises(CuadError, match="not in the expected SQuAD format"):
+        read_questions(write_archive(tmp_path, content))
 
 
 def test_writing_no_labels_is_an_error(tmp_path: Path) -> None:

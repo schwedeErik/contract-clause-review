@@ -40,17 +40,22 @@ def main(arguments: Sequence[str] | None = None) -> None:
 
 
 def error_table(by_clause_type: dict[str, Tally], total: Tally) -> str:
-    """Return the error rates as a text table with one line per clause type and one for all."""
+    """Return the error rates as a text table with one line per clause type and one for all.
+
+    "Baseline" is the error rate of a model that always says "no clause found".
+    """
     header = [
         "Clause type",
         "Answers",
         "Error rate",
+        "Baseline",
         *(kind.value.capitalize() for kind in _ERRORS),
     ]
     rows = [header]
     for name, group in [*by_clause_type.items(), ("All", total)]:
         kinds = [str(group.counts[kind]) for kind in _ERRORS]
-        rows.append([name, str(group.answers), f"{group.error_rate:.1%}", *kinds])
+        rates = [f"{rate:.1%}" for rate in (group.error_rate, group.error_rate_of_no_clause)]
+        rows.append([name, str(group.answers), *rates, *kinds])
 
     widths = [max(len(cell) for cell in column) for column in zip(*rows, strict=True)]
     return "\n".join(
