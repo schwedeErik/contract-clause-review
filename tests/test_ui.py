@@ -53,7 +53,7 @@ def test_selecting_an_answer_marks_its_passage(app: Dash, answers: dict[str, Ans
 
 
 def test_answer_without_a_clause_has_a_message(app: Dash, answers: dict[str, Answer]) -> None:
-    panel = select(app, answers["Change of Control"])
+    panel = select(app, answers["Change Of Control"])
 
     assert "No clause found" in panel
     assert "Mark" not in panel
