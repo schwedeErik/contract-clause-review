@@ -9,8 +9,10 @@ requires-python = ">=3.12"
 dependencies = [
     "dash>=4.5.2",
     "dash-ag-grid>=35.3.0",
+    "databricks-sql-connector>=4.11.0",
     "duckdb>=2.0.1",
     "gunicorn>=27.0.1",
+    "urllib3>=2.8.1",
 ]
 
 [build-system]

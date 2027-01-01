@@ -8,7 +8,8 @@ def test_domain_logic_loads_no_framework() -> None:
     code = (
         "import sys, clause_review.domain.answers, clause_review.domain.labels;"
         "import clause_review.domain.candidates, clause_review.domain.scoring;"
-        "names = ('dash', 'flask', 'plotly', 'duckdb', 'torch', 'tokenizers', 'transformers');"
+        "names = ('dash', 'flask', 'plotly', 'duckdb', 'databricks', 'torch', 'tokenizers');"
+        "names += ('transformers',);"
         "sys.exit(any(name in sys.modules for name in names))"
     )
 

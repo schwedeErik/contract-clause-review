@@ -1,4 +1,8 @@
-.PHONY: run data answers score viewer viewer-build check check-python check-viewer check-model format lint types test build image fix
+.PHONY: run data answers score databricks check-databricks viewer viewer-build check check-python check-viewer check-model format lint types test build image fix
+
+# A file with settings. Without it, they come from the environment alone.
+ENV_FILE ?= .env
+with_settings = uv run $(if $(wildcard $(ENV_FILE)),--env-file $(ENV_FILE))
 
 # What the app needs from the build of viewer/.
 VIEWER_FILES = ContractViewer.py contract_viewer.min.js contract_viewer.css
@@ -14,6 +18,12 @@ answers: ## Ask the published model about all contracts, which takes hours, and 
 
 score: ## Print the model's error rate per clause type, from the files in data/
 	uv run python -m clause_review.score
+
+databricks: ## Load contracts, answers and labels from data/ into Databricks
+	$(with_settings) python -m clause_review.load_databricks
+
+check-databricks: ## Test the loading against the real workspace, in a schema of its own
+	$(with_settings) pytest tests/test_databricks_workspace.py -rs
 
 check: check-python check-viewer ## Run every check except the Docker image
 
