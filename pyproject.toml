@@ -10,6 +10,7 @@ dependencies = [
     "dash>=4.5.2",
     "dash-ag-grid>=35.3.0",
     "duckdb>=2.0.1",
+    "gunicorn>=27.0.1",
 ]
 
 [build-system]
@@ -34,7 +35,7 @@ convention = "google"
 
 [tool.mypy]
 strict = true
-packages = ["clause_review", "tests"]
+packages = ["clause_review", "scripts", "tests"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
