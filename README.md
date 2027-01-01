@@ -3,7 +3,8 @@
 A Dash app for checking what a model found in business contracts: its answer,
 its confidence and the passage the answer comes from.
 
-**Status:** early. The app runs with one made-up contract, and no model is involved yet.
+**Status:** early. The app runs with one made-up contract. A published model has answered the
+questions about 102 real contracts, but the app does not show these answers yet.
 The [open issues](https://github.com/schwedeErik/contract-clause-review/issues) show the plan.
 
 ![The answer list on the left and the marked source passage on the right](docs/images/review.jpg)
@@ -50,7 +51,10 @@ as `models/roberta-base.zip`. The command checks it against a pinned checksum. T
 are in a dependency group of their own, so neither the app nor its Docker image contains them.
 
 The run takes hours without a graphics card. If it is interrupted, the same command continues after
-the last finished answer. `MODEL_THREADS=4 make answers` limits the processor use.
+the last finished answer. `MODEL_THREADS=4 make answers` limits the processor use. The committed
+answers were computed on a graphics card in Google Colab with the same code. The authors published
+their own results for these contracts together with the model. With the archive in `models/`,
+`make test` also checks that all 816 answers have the same text as theirs.
 
 The model is published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): Hendrycks,
 Burns, Chen and Ball, [CUAD Finetuned Models](https://zenodo.org/records/4599830), 2021.
@@ -66,8 +70,31 @@ of all words in the two texts. "No clause found" is right if the experts marked 
 comes from the authors of [CUAD](https://github.com/TheAtticusProject/cuad).
 [The decision record](docs/decisions/0001-scoring-rule.md) explains it and what it hides.
 
-The command reads `data/answers.parquet` and `data/labels.parquet`. The answers are not in the
-repository yet, so there are no results to show.
+The result for the committed answers:
+
+| Clause type | Error rate | Baseline | Wrong passage | Missed clause | False find |
+|---|---:|---:|---:|---:|---:|
+| Anti-Assignment | 8.8% | 70.6% | 2 | 1 | 6 |
+| Cap On Liability | 30.4% | 43.1% | 4 | 0 | 27 |
+| Change Of Control | 40.2% | 25.5% | 8 | 1 | 32 |
+| Expiration Date | 22.5% | 76.5% | 11 | 1 | 11 |
+| Governing Law | 3.9% | 81.4% | 1 | 0 | 3 |
+| Notice Period To Terminate Renewal | 31.4% | 15.7% | 4 | 0 | 28 |
+| Renewal Term | 18.6% | 25.5% | 1 | 0 | 18 |
+| Termination For Convenience | 47.1% | 28.4% | 3 | 0 | 45 |
+| **All** | **25.4%** | **45.8%** | **34** | **3** | **170** |
+
+Each clause type has 102 answers, one per contract. The baseline is the error rate of a model that
+always says "no clause found".
+
+- **The model rarely misses a clause, but often finds one that is not there.** 170 of the 207 errors
+  are false finds. That fits a tool in which a person checks each answer: a wrong find is rejected
+  quickly, a missed clause is not noticed.
+- **For three clause types, the error rate is higher than the baseline:** Change Of Control, Notice
+  Period To Terminate Renewal and Termination For Convenience. They are rare, so always saying "no
+  clause found" is often right, but it would never find a single one.
+- **Nothing was tuned on these contracts.** A higher limit for showing a passage would probably
+  lower the error rate, but choosing it here would make the numbers look better than they are.
 
 ## Run the Docker image
 

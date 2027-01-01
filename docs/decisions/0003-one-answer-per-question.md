@@ -49,13 +49,17 @@ The method comes from
 [`run.sh`](https://github.com/TheAtticusProject/cuad/blob/67faa0e6023b04fcaae6cc09497ab00e5d63a2a2/run.sh)
 and the defaults in `train.py` by the CUAD authors. That repository has no licence file, so the code
 here is written from scratch. `tests/data/original_method.json` holds results of the authors' code
-for invented scores, and a test compares them with the results here.
+for invented scores, and a test compares them with the results here. The archive of the model also
+contains the authors' results for the test contracts. All 816 committed answers have the same text,
+and no confidence differs by more than 0.01 (`tests/test_committed_data.py`, with the archive in
+`models/`).
 
 Two things differ on purpose:
 
 - **Whole words.** An answer here always consists of whole words, with the punctuation that touches
   them. The original does the same if the answer contains punctuation. Otherwise it can cut a word,
-  and "Irish" and "I" become two candidates that take shares from each other.
+  and "Irish" and "I" become two candidates that take shares from each other. In the committed
+  answers, this changed no text.
 - **The text of the contract.** The original joins the words of an answer with single spaces. Here
   the answer is the exact text at its position, with its line breaks. The app needs the position to
   mark the passage.
@@ -81,8 +85,10 @@ What it does not say:
 What the method does to the answers:
 
 - **Only one passage is shown.** A contract can have several clauses of a type. The others are lost.
-- **Long contracts have more chances for a false find.** A single window in which "no clause found"
-  scores low is enough to weaken it for the whole contract.
+- **It finds too much rather than too little.** A single window in which "no clause found" scores
+  low is enough to weaken it for the whole contract, and long contracts have many windows. The
+  authors also trained with about as many windows with a clause as without, while most windows of a
+  real contract have none. `make score` shows the result: 170 false finds and 3 missed clauses.
 - **The result depends on the settings.** So the command saves finished answers together with an id
   made of the settings, the model, the questions and the contracts, and continues only with answers
   that have the same id.
