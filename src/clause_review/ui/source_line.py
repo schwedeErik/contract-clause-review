@@ -14,7 +14,7 @@ SOURCE_TEXTS = {
     Source.DATABRICKS: "Contracts are read from Databricks.",
     Source.COPY: (
         "Contracts are read from the files of this app, because Databricks cannot be used at the "
-        "moment. The files have the same content."
+        "moment."
     ),
 }
 
