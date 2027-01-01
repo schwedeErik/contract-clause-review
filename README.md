@@ -182,6 +182,9 @@ GitHub Actions runs `make check` and `make image` on every pull request. The tes
 | `viewer` | The contract viewer, a React component in TypeScript, with its tests. |
 | `src/contract_viewer` | The viewer as Dash uses it from Python. Built from `viewer`. |
 
+Fonts, colours and marks of all charts are in `src/clause_review/ui/chart_template.py`. A test checks
+their contrast against WCAG AA, and another one fails if a chart sets a colour or font of its own.
+
 Why the viewer is a component of its own, and why its build is in the repository:
 [decision 2](docs/decisions/0002-contract-viewer-component.md).
 

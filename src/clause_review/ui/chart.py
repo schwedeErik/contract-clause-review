@@ -7,12 +7,9 @@ from statistics import median
 import plotly.graph_objects as go
 
 from clause_review.domain.answers import Answer
+from clause_review.ui.chart_template import INVISIBLE, MARKS, new_chart
 from clause_review.ui.wording import FOUND, NOT_FOUND, confidence_text
 
-_COLOURS = {FOUND: "#1f5fbf", NOT_FOUND: "#b45309"}
-# The shape tells the two apart without the colour.
-_SYMBOLS = {FOUND: "circle", NOT_FOUND: "diamond-open"}
-_INVISIBLE = "rgba(0, 0, 0, 0)"
 _LONGEST_LABEL = 20
 
 
@@ -22,35 +19,18 @@ def confidence_chart(answers: Sequence[Answer]) -> go.Figure:
     The clause type whose passages have the lowest median confidence is on top. Found and not found
     have a lane each, because their confidences do not compare well.
     """
-    figure = go.Figure(
+    figure = new_chart(
         [
             _dots(name, [answer for answer in answers if _result(answer) == name])
             for name in (FOUND, NOT_FOUND)
         ]
     )
-    figure.update_layout(
-        boxmode="group",
-        dragmode=False,
-        margin={"l": 8, "r": 8, "t": 8, "b": 8},
-        font={"family": "system-ui, sans-serif", "color": "#1d2433"},
-        plot_bgcolor="#ffffff",
-        legend={
-            "orientation": "h",
-            "x": 0,
-            "y": 1.02,
-            "yanchor": "bottom",
-            "itemclick": False,
-            "itemdoubleclick": False,
-        },
-    )
+    figure.update_layout(boxmode="group")
     figure.update_xaxes(
         title="Confidence",
         # A little more than 0 to 1, so the dots at the ends are not cut off.
         range=[-0.02, 1.02],
         tickformat=".0%",
-        gridcolor="#e3e7ee",
-        zeroline=False,
-        fixedrange=True,
     )
     order = clause_types_by_confidence(answers)
     figure.update_yaxes(
@@ -59,8 +39,6 @@ def confidence_chart(answers: Sequence[Answer]) -> go.Figure:
         autorange="reversed",
         tickvals=order,
         ticktext=[_wrap(clause_type) for clause_type in order],
-        automargin=True,
-        fixedrange=True,
     )
     return figure
 
@@ -93,14 +71,9 @@ def _dots(name: str, answers: Sequence[Answer]) -> go.Box:
         boxpoints="all",
         pointpos=0,
         jitter=0.7,
-        fillcolor=_INVISIBLE,
-        line={"color": _INVISIBLE},
-        marker={
-            "color": _COLOURS[name],
-            "symbol": _SYMBOLS[name],
-            "size": 6,
-            "opacity": 0.6,
-        },
+        fillcolor=INVISIBLE,
+        line={"color": INVISIBLE},
+        marker=MARKS[name],
         hoveron="points",
         text=[confidence_text(answer.confidence) for answer in answers],
         hovertemplate="%{y}<br>%{text}",

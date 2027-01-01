@@ -1,0 +1,117 @@
+"""Checks the look of all charts, also of those that are added later."""
+
+import ast
+import re
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from clause_review import ui
+from clause_review.ui.chart_template import FONT, INK, MARKS, PAPER, TEMPLATE, new_chart
+from clause_review.ui.contrast import blend, contrast_ratio
+
+UI_FOLDER = Path(str(ui.__file__)).parent
+OTHER_MODULES = [path for path in UI_FOLDER.rglob("*.py") if path.name != "chart_template.py"]
+
+COLOUR = re.compile(r"#([0-9a-f]{3,4}){1,2}|(rgb|hsl|hsv)a?\(.*\)", re.IGNORECASE)
+STYLE_NAME = re.compile(r"colou?r|font|family|(^|_)template$", re.IGNORECASE)
+
+
+def test_text_can_be_read() -> None:
+    layout = TEMPLATE.layout
+
+    assert contrast_ratio(layout.font.color, layout.paper_bgcolor) >= 4.5
+    assert contrast_ratio(layout.font.color, layout.plot_bgcolor) >= 4.5
+    assert contrast_ratio(layout.hoverlabel.font.color, layout.hoverlabel.bgcolor) >= 4.5
+
+
+@pytest.mark.parametrize("name", MARKS)
+def test_marks_can_be_seen(name: str) -> None:
+    mark = MARKS[name]
+
+    assert contrast_ratio(blend(mark["color"], mark.get("opacity", 1), PAPER), PAPER) >= 3
+
+
+def test_marks_differ_in_more_than_their_colour() -> None:
+    without_colour = [{**mark, "color": None} for mark in MARKS.values()]
+
+    assert all(without_colour.count(mark) == 1 for mark in without_colour)
+
+
+def test_charts_and_page_have_the_same_colours_and_font() -> None:
+    style = (UI_FOLDER / "assets" / "style.css").read_text(encoding="utf-8")
+
+    assert f"--ink: {INK};" in style
+    assert f"--paper: {PAPER};" in style
+    assert f"font-family: {FONT};" in style
+
+
+def test_all_text_has_the_same_font() -> None:
+    assert TEMPLATE.layout.font.family == TEMPLATE.layout.hoverlabel.font.family == FONT
+
+
+def test_a_new_chart_has_the_template() -> None:
+    assert new_chart([]).layout.template == TEMPLATE
+
+
+@pytest.mark.parametrize("path", OTHER_MODULES, ids=lambda path: path.stem)
+def test_no_other_module_sets_the_look_of_a_chart(path: Path) -> None:
+    assert list(own_styles(path.read_text(encoding="utf-8"))) == []
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        'x = "#1f5fbf"',
+        'x = {"fill": "rgba(0, 0, 0, 0.5)"}',
+        'go.Bar(marker={"color": "red"})',
+        'go.Bar(marker_color="red")',
+        'figure.update_layout(title={"font": {"size": 20}})',
+        'figure.update_layout(template="plotly_dark")',
+        "go.Figure(traces)",
+        "px.bar(data)",
+        "make_subplots(2, 1)",
+    ],
+)
+def test_the_search_finds_a_style_outside_the_template(code: str) -> None:
+    assert list(own_styles(code))
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        'go.Bar(marker=MARKS["found"])',
+        'go.Box(line={"color": INVISIBLE})',
+        'go.Bar(hovertemplate="%{x}")',
+        "def chart() -> go.Figure: ...",
+        "new_chart(traces)",
+    ],
+)
+def test_the_search_accepts_styles_from_the_template(code: str) -> None:
+    assert list(own_styles(code)) == []
+
+
+def own_styles(code: str) -> Iterator[str]:
+    """Yield each place where code sets a colour or a font, or makes a figure without template."""
+    for node in ast.walk(ast.parse(code)):
+        settings: list[tuple[str, ast.expr]] = []
+        match node:
+            case ast.Constant(value=str(text)) if COLOUR.fullmatch(text):
+                yield f"line {node.lineno}: {text}"
+            case ast.Dict(keys=keys, values=values):
+                settings = [
+                    (key.value, value)
+                    for key, value in zip(keys, values, strict=True)
+                    if isinstance(key, ast.Constant) and isinstance(key.value, str)
+                ]
+            case ast.Call(func=function, keywords=keywords):
+                settings = [(word.arg, word.value) for word in keywords if word.arg]
+                called = ast.unparse(function)
+                if called.endswith(("Figure", "make_subplots")) or called.startswith("px."):
+                    yield f"line {node.lineno}: {called}"
+        for name, value in settings:
+            if STYLE_NAME.search(name) and any(
+                isinstance(part, ast.Constant) for part in ast.walk(value)
+            ):
+                yield f"line {value.lineno}: {name}"
