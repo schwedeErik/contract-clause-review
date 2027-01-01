@@ -65,6 +65,15 @@ class Tally:
         """The share of wrong answers. Without any answers it is a `ZeroDivisionError`."""
         return self.errors / self.answers
 
+    @property
+    def error_rate_of_no_clause(self) -> float:
+        """The error rate of a model that always says "no clause found".
+
+        It is wrong wherever the experts marked a passage, so it looks good for a rare clause type.
+        """
+        marked = (Outcome.RIGHT_PASSAGE, Outcome.WRONG_PASSAGE, Outcome.MISSED_CLAUSE)
+        return sum(self.counts[outcome] for outcome in marked) / self.answers
+
 
 def word_overlap(first: str, second: str) -> float:
     """Return the shared words of two texts as a share of all their words (Jaccard).

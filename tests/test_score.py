@@ -69,11 +69,11 @@ def test_command_prints_the_error_rate_per_clause_type(
     main([str(tmp_path)])
 
     assert capsys.readouterr().out.splitlines() == [
-        "Clause type       Answers  Error rate  Wrong passage  Missed clause  False find",
-        "Cap On Liability        2      100.0%              1              0           1",
-        "Expiration Date         2        0.0%              0              0           0",
-        "Governing Law           2       50.0%              0              1           0",
-        "All                     6       50.0%              1              1           1",
+        "Clause type       Answers  Error rate  Baseline  Wrong passage  Missed clause  False find",
+        "Cap On Liability        2      100.0%     50.0%              1              0           1",
+        "Expiration Date         2        0.0%     50.0%              0              0           0",
+        "Governing Law           2       50.0%    100.0%              0              1           0",
+        "All                     6       50.0%     66.7%              1              1           1",
     ]
 
 

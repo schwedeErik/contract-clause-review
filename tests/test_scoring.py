@@ -224,3 +224,11 @@ def test_error_rates_are_counted_per_clause_type() -> None:
     assert list(by_clause_type) == ["Law", "Term"]
     assert (by_clause_type["Law"].error_rate, by_clause_type["Law"].answers) == (0.5, 2)
     assert (by_clause_type["Term"].error_rate, by_clause_type["Term"].answers) == (0, 2)
+
+
+def test_always_saying_no_clause_is_wrong_wherever_experts_marked_something() -> None:
+    marked = [Outcome.RIGHT_PASSAGE, Outcome.WRONG_PASSAGE, Outcome.MISSED_CLAUSE]
+    unmarked = [Outcome.RIGHT_NO_CLAUSE, Outcome.FALSE_FIND]
+
+    assert tally(marked + unmarked).error_rate_of_no_clause == 3 / 5
+    assert tally(unmarked).error_rate_of_no_clause == 0
