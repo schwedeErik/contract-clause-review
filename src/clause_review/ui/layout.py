@@ -7,9 +7,14 @@ from dash.development.base_component import Component
 
 from clause_review.domain.answers import Answer
 from clause_review.ui.answer_list import answer_list
-from clause_review.ui.chart import confidence_chart
+from clause_review.ui.filters import REVIEW_PATH
+from clause_review.ui.overview import overview
 from contract_viewer import ContractViewer
 
+ADDRESS_ID = "address"
+# assets/pages.js uses these two as well.
+OVERVIEW_ID = "overview"
+REVIEW_ID = "review"
 PASSAGE_HEADING_ID = "passage-heading"
 PASSAGE_DETAIL_ID = "passage-detail"
 VIEWER_ID = "contract-viewer"
@@ -20,27 +25,26 @@ NO_SELECTION_DETAIL = "Select an answer to see where it comes from."
 
 
 def page(answers: Sequence[Answer]) -> Component:
-    """Return the whole page. It contains no contract text."""
+    """Return the overview and the review page. They contain no contract text."""
     return html.Div(
         className="page",
         children=[
+            # Changing the address from a callback must not load the page again.
+            dcc.Location(id=ADDRESS_ID, refresh="callback-nav"),
             _header(),
-            html.Main(
-                [
-                    html.Div(
-                        [
-                            html.Section(_chart(answers), className="panel"),
-                            html.Section(
-                                [html.H2("Answers"), *answer_list(answers)], className="panel"
-                            ),
-                        ],
-                        className="column",
-                    ),
-                    html.Section(_passage(), className="panel passage"),
-                ]
-            ),
+            # Both pages are always there, so the review page keeps its selected answer. They are
+            # hidden until the browser has read the address.
+            html.Main(overview(answers), id=OVERVIEW_ID, hidden=True, tabIndex=-1),
+            html.Main(_review(answers), id=REVIEW_ID, hidden=True, tabIndex=-1),
         ],
     )
+
+
+def _review(answers: Sequence[Answer]) -> list[Component]:
+    return [
+        html.Section([html.H2("Answers"), *answer_list(answers)], className="panel"),
+        html.Section(_passage(), className="panel passage"),
+    ]
 
 
 def _header() -> Component:
@@ -61,26 +65,9 @@ def _header() -> Component:
                 ],
                 className="notice",
             ),
+            html.Nav([dcc.Link("Overview", href="/"), dcc.Link("Review", href=REVIEW_PATH)]),
         ]
     )
-
-
-def _chart(answers: Sequence[Answer]) -> list[Component]:
-    return [
-        html.H2("Confidence by clause type"),
-        html.P(
-            "Each mark is one answer. The confidence says how clearly the answer beat the other "
-            "candidates in the same contract. It is not the chance that the answer is right. "
-            "On top are the clauses whose passages have the lowest median confidence."
-        ),
-        dcc.Graph(
-            figure=confidence_chart(answers),
-            responsive=True,
-            config={"displayModeBar": False},
-            # Plotly takes the height from here, a class comes too late.
-            style={"height": "23rem"},
-        ),
-    ]
 
 
 def _passage() -> list[Component]:

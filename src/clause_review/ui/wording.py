@@ -1,7 +1,8 @@
-"""The words for a result and its confidence, the same in the chart, the list and the contract."""
+"""The words for a result and its confidence, the same in the charts, the list and the contract."""
 
 FOUND = "Clause found"
 NOT_FOUND = "No clause found"
+UNCERTAIN = "Uncertain"
 
 
 def confidence_text(confidence: float) -> str:

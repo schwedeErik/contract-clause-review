@@ -10,7 +10,9 @@ its confidence and the passage the answer comes from.
 has corrected these answers, and the app cannot record corrections yet.
 The [open issues](https://github.com/schwedeErik/contract-clause-review/issues) show the plan.
 
-![The chart and the answer list on the left, the marked source passage on the right](docs/images/review.jpg)
+![The overview: answers without a clause and uncertain answers per clause type](docs/images/overview.jpg)
+
+![The review page: the filtered list on the left, the marked source passage on the right](docs/images/review.jpg)
 
 ## Quick start
 
@@ -22,13 +24,18 @@ cd contract-clause-review
 make run
 ```
 
-Then open <http://127.0.0.1:8050>. The page has three parts:
+Then open <http://127.0.0.1:8050>. The app has two pages:
 
-- **A chart** with one mark per answer, by clause type and confidence. The clause type whose
-  passages have the lowest median confidence is on top.
-- **The list** of all answers, the lowest confidence first. It can be sorted, and filtered by clause
-  type and contract.
-- **The contract** of the selected answer, with the source passage marked and in view.
+- **Overview** shows per clause type how many answers are "no clause found" or uncertain, and how the
+  confidence is spread. A click on a bar, or on a number in the table below, opens these answers in
+  the list.
+- **Review** has the list of all answers, the lowest confidence first. It can be sorted, and filtered
+  by clause type, contract and result. Beside it is the contract of the selected answer, with the
+  source passage marked and in view.
+
+**Uncertain** means a confidence below 50%. Then all other candidates in the contract together weigh
+more than the chosen one. The limit follows from how the confidence is calculated. It was not chosen
+by looking at which answers are right.
 
 By keyboard, move in the list with the arrow keys, select with the space bar and go on to the
 contract with the tab key.

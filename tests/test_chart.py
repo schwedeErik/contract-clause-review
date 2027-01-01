@@ -1,5 +1,5 @@
 from clause_review.domain.answers import Answer, Passage
-from clause_review.ui.chart import confidence_chart
+from clause_review.ui.chart import attention_chart, confidence_chart
 
 
 def answer(clause_type: str, confidence: float, found: bool = True) -> Answer:
@@ -40,3 +40,22 @@ def test_clause_type_whose_passages_have_the_lowest_median_is_on_top() -> None:
         "Cap On Liability",
     ]
     assert axis.ticktext[0] == "Notice Period To<br>Terminate Renewal"
+
+
+def test_bars_count_missing_and_uncertain_answers_and_link_to_them() -> None:
+    not_found, uncertain = attention_chart(ANSWERS).data
+    clause_types = ["Notice Period To Terminate Renewal", "Governing Law", "Cap On Liability"]
+
+    assert (not_found.name, uncertain.name) == ("No clause found", "Uncertain")
+    assert list(not_found.y) == list(uncertain.y) == clause_types
+    assert list(not_found.x) == [1, 1, 1]
+    assert list(uncertain.x) == [1, 1, 1]
+    assert not_found.customdata[1] == "/review?result=not-found&clause=Governing+Law"
+    assert uncertain.customdata[2] == "/review?result=uncertain&clause=Cap+On+Liability"
+
+
+def test_both_charts_have_the_clause_types_in_the_same_order() -> None:
+    assert (
+        attention_chart(ANSWERS).layout.yaxis.categoryarray
+        == confidence_chart(ANSWERS).layout.yaxis.categoryarray
+    )

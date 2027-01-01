@@ -1,4 +1,4 @@
-"""Follows the path from the list to the marked passage in a real browser."""
+"""Follows the paths from the overview to the list and to the marked passage in a real browser."""
 
 from collections.abc import Iterator
 from threading import Thread
@@ -31,18 +31,76 @@ def browser() -> Iterator[Browser]:
         browser.close()
 
 
-def open_page(browser: Browser, url: str, width: int, height: int) -> Page:
-    page = browser.new_page(viewport={"width": width, "height": height})
+def open_overview(browser: Browser, url: str, width: int = 1280) -> Page:
+    page = browser.new_page(viewport={"width": width, "height": 800})
     page.goto(url)
-    expect(page.locator(".js-plotly-plot .points").first).to_be_visible()
+    expect(page.locator("#attention-chart .bars").first).to_be_visible()
+    expect(page.locator("#confidence-chart .points").first).to_be_visible()
+    return page
+
+
+def open_review(browser: Browser, url: str, width: int = 1280) -> Page:
+    page = browser.new_page(viewport={"width": width, "height": 800})
+    page.goto(f"{url}/review")
     expect(page.get_by_role("gridcell").first).to_be_visible()
     return page
+
+
+def count(answers: dict[str, Answer], clause_type: str, uncertain: bool) -> int:
+    return sum(
+        answer.confidence < 0.5 if uncertain else answer.passage is None
+        for answer in answers.values()
+        if answer.clause_type == clause_type
+    )
+
+
+def test_a_click_on_a_bar_shows_its_answers(
+    browser: Browser, url: str, answers: dict[str, Answer]
+) -> None:
+    page = open_overview(browser, url)
+    # The second group of bars is "Uncertain", and the chart and the table have the same order.
+    clause_type = page.locator("tbody th").first.inner_text()
+    bar = page.locator("#attention-chart .trace.bars").nth(1).locator(".point path").first
+    shown = f"{count(answers, clause_type, uncertain=True)} of 816 answers"
+
+    for _ in range(2):  # The same bar must work again after going back.
+        box = bar.bounding_box()
+        assert box is not None
+        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        expect(page.get_by_text(shown)).to_be_visible()
+        expect(page.locator("#clause-type-filter")).to_contain_text(clause_type)
+        expect(page.locator("#result-filter")).to_contain_text("Uncertain, below 50%")
+        expect(page).to_have_title("Review - Contract clause review")
+        page.go_back()
+        expect(page.locator("#review")).to_be_hidden()
+        expect(bar).to_be_visible()
+
+
+def test_keyboard_sets_a_filter_from_the_overview_and_clears_it(
+    browser: Browser, url: str, answers: dict[str, Answer]
+) -> None:
+    page = open_overview(browser, url)
+    row = page.get_by_role("row").filter(has_text="Governing Law")
+
+    row.get_by_role("link").first.focus()
+    page.keyboard.press("Enter")
+
+    missing = count(answers, "Governing Law", uncertain=False)
+    expect(page.get_by_text(f"{missing} of 816 answers")).to_be_visible()
+    expect(page.get_by_role("gridcell", name="No clause found").first).to_be_visible()
+    expect(page.locator("#review")).to_be_focused()
+
+    # The filters for the clause, the contract and the result, then the button.
+    for key in ("Tab", "Tab", "Tab", "Tab", "Enter"):
+        page.keyboard.press(key)
+    expect(page.get_by_text("816 answers", exact=True)).to_be_visible()
+    expect(page.locator("#result-filter")).to_contain_text("All results")
 
 
 def test_keyboard_leads_from_the_filter_over_the_list_to_the_passage(
     browser: Browser, url: str, answers: dict[str, Answer]
 ) -> None:
-    page = open_page(browser, url, 1280, 800)
+    page = open_review(browser, url)
     lowest_first = sorted(
         (answer for answer in answers.values() if answer.clause_type == "Governing Law"),
         key=lambda answer: answer.confidence,
@@ -59,8 +117,8 @@ def test_keyboard_leads_from_the_filter_over_the_list_to_the_passage(
     page.keyboard.press("Enter")
     expect(page.get_by_text("102 of 816 answers")).to_be_visible()
 
-    # The contract filter, the header of the list, its first row.
-    for key in ("Tab", "Tab", "ArrowDown", "ArrowDown", "Space"):
+    # Two more filters, the button, the header of the list, its first row.
+    for key in ("Tab", "Tab", "Tab", "Tab", "ArrowDown", "ArrowDown", "Space"):
         page.keyboard.press(key)
 
     expect(page.get_by_role("heading", name="Governing Law")).to_be_visible()
@@ -74,7 +132,9 @@ def test_keyboard_leads_from_the_filter_over_the_list_to_the_passage(
 def test_small_screen_has_no_sideways_scrolling_and_says_when_no_clause_was_found(
     browser: Browser, url: str
 ) -> None:
-    page = open_page(browser, url, 375, 812)
+    overview = open_overview(browser, url, width=375)
+    assert overview.evaluate("document.documentElement.scrollWidth") == 375
+    page = open_review(browser, url, width=375)
 
     page.get_by_role("gridcell", name="No clause found").first.click()
 

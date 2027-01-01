@@ -1,7 +1,7 @@
 """The look of all charts: fonts, colours and the style of each kind of mark.
 
-A chart is made with `new_chart` and takes its marks from `MARKS`. It decides what is shown and
-where, but sets no colour and no font of its own.
+A chart is made with `new_chart` and takes its marks from `DOTS` or `BARS`. It decides what is
+shown and where, but sets no colour and no font of its own.
 """
 
 from collections.abc import Sequence
@@ -9,21 +9,38 @@ from typing import Any
 
 import plotly.graph_objects as go
 
-from clause_review.ui.wording import FOUND, NOT_FOUND
+from clause_review.ui.wording import FOUND, NOT_FOUND, UNCERTAIN
 
 # The same values as in assets/style.css. A test compares them.
 FONT = "system-ui, sans-serif"
 INK = "#1d2433"
+INK_SOFT = "#4a5468"
 PAPER = "#ffffff"
 
 INVISIBLE = "rgba(0, 0, 0, 0)"
 _GRID = "#e3e7ee"
 
-# By meaning. The symbols differ too, so nobody has to rely on the colour. Less opacity would show
-# better where marks overlap, but then the contrast on paper is too low.
-MARKS: dict[str, dict[str, Any]] = {
-    FOUND: {"color": "#1f5fbf", "symbol": "circle", "size": 6, "opacity": 0.8},
-    NOT_FOUND: {"color": "#b45309", "symbol": "diamond-open", "size": 6, "opacity": 0.8},
+_BLUE = "#1f5fbf"
+_ORANGE = "#b45309"
+
+# By meaning. The symbols and patterns differ too, so nobody has to rely on the colour. Less opacity
+# would show better where dots overlap, but then the contrast on paper is too low.
+DOTS: dict[str, dict[str, Any]] = {
+    FOUND: {"color": _BLUE, "symbol": "circle", "size": 6, "opacity": 0.8},
+    NOT_FOUND: {"color": _ORANGE, "symbol": "diamond-open", "size": 6, "opacity": 0.8},
+}
+BARS: dict[str, dict[str, Any]] = {
+    NOT_FOUND: {"color": _ORANGE},
+    UNCERTAIN: {
+        "color": INK_SOFT,
+        "pattern": {
+            "shape": "/",
+            "fillmode": "overlay",
+            "fgcolor": PAPER,
+            "size": 6,
+            "solidity": 0.25,
+        },
+    },
 }
 
 TEMPLATE = go.layout.Template(
@@ -60,6 +77,7 @@ TEMPLATE = go.layout.Template(
             "zeroline": False,
             "fixedrange": True,
             "automargin": True,
+            "ticklabelstandoff": 6,
             "title": {"standoff": 15},
         },
     }
