@@ -3,6 +3,9 @@
 A Dash app for checking what a model found in business contracts: its answer,
 its confidence and the passage the answer comes from.
 
+**[Open the live demo](https://contract-clause-review-7xon.onrender.com)**
+(the first visit can take about a minute).
+
 **Status:** early. The app runs with one made-up contract, and no model is involved yet.
 The [open issues](https://github.com/schwedeErik/contract-clause-review/issues) show the plan.
 
@@ -61,7 +64,8 @@ docker run --rm --publish 127.0.0.1:8050:8050 clause-review
 ## Hosting
 
 [`render.yaml`](render.yaml) describes the app for the free plan of [Render](https://render.com).
-There is no public link yet.
+It runs at <https://contract-clause-review-7xon.onrender.com>. Each commit on
+`main` is deployed after its checks have passed.
 
 The free plan stops the app after 15 minutes without visitors, so the first visit can take about a
 minute.
