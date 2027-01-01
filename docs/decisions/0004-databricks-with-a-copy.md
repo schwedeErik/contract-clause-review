@@ -53,8 +53,8 @@ Option 3 for the time, and option 2 for the data.
 
 - **The app starts with the files** and asks nobody. `/health` never depends on Databricks.
 - **The check.** When somebody opens the page, a background thread connects and compares all answers,
-  all labels and the SHA-256 of every contract text, which Databricks computes. If all are equal, contracts come
-  from Databricks from then on.
+  all labels and the SHA-256 of every contract text, which Databricks computes. If all are equal,
+  contracts come from Databricks from then on.
 - **Each contract is checked again.** The tables can be loaded again at any time, so the text that
   arrives must have the SHA-256 of the file's text. Otherwise the file is shown.
 - **A visitor waits at most 3 seconds.** That is several times the usual read. After that, or after
