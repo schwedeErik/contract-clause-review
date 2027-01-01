@@ -1,0 +1,149 @@
+"""The list of all answers with its two filters."""
+
+from collections.abc import Sequence
+from typing import Any, TypedDict
+
+from dash import dcc, html
+from dash.development.base_component import Component
+from dash_ag_grid import AgGrid
+
+from clause_review.domain.answers import Answer
+from clause_review.ui.wording import NOT_FOUND, confidence_text
+
+ANSWER_LIST_ID = "answer-list"
+ANSWER_COUNT_ID = "answer-count"
+CLAUSE_TYPE_FILTER_ID = "clause-type-filter"
+CONTRACT_FILTER_ID = "contract-filter"
+
+# More than a wide screen shows in one line. The contract viewer has the whole passage.
+_LONGEST_PREVIEW = 120
+
+
+class AnswerRow(TypedDict):
+    """One row of the answer list, as the browser sends it back."""
+
+    answer_id: str
+    contract_id: str
+    clause_type: str
+    answer: str
+    confidence: float
+    confidence_text: str
+    contract: str
+
+
+def answer_row(answer: Answer) -> AnswerRow:
+    """Return the list row for an answer, with only the start of a long passage."""
+    return AnswerRow(
+        answer_id=answer.answer_id,
+        contract_id=answer.contract_id,
+        clause_type=answer.clause_type,
+        answer=NOT_FOUND if answer.passage is None else _preview(answer.passage.text),
+        confidence=answer.confidence,
+        confidence_text=confidence_text(answer.confidence),
+        contract=answer.contract_title,
+    )
+
+
+def answer_list(answers: Sequence[Answer]) -> list[Component]:
+    """Return the filters, the number of answers and the list, lowest confidence first."""
+    contracts = {answer.contract_id: answer.contract_title for answer in answers}
+    return [
+        html.Div(
+            [
+                _filter(
+                    CLAUSE_TYPE_FILTER_ID,
+                    "Clause",
+                    {name: name for name in {answer.clause_type for answer in answers}},
+                ),
+                _filter(CONTRACT_FILTER_ID, "Contract", contracts),
+            ],
+            className="filters",
+        ),
+        html.P(count_text(len(answers), len(answers)), id=ANSWER_COUNT_ID, role="status"),
+        html.Div(_grid(answers), className="answer-list"),
+    ]
+
+
+def count_text(shown: int, total: int) -> str:
+    """Return the sentence that says how many answers pass the filters."""
+    return f"{total} answers" if shown == total else f"{shown} of {total} answers"
+
+
+def filter_model(clause_type: str | None, contract_id: str | None) -> dict[str, Any]:
+    """Return the filter for AG Grid. `None` means that this column is not filtered."""
+    wanted = {"clause_type": clause_type, "contract_id": contract_id}
+    return {
+        column: {"filterType": "text", "type": "equals", "filter": value}
+        for column, value in wanted.items()
+        if value is not None
+    }
+
+
+def _preview(text: str) -> str:
+    words = " ".join(text.split())
+    return words if len(words) <= _LONGEST_PREVIEW else f"{words[:_LONGEST_PREVIEW]}…"
+
+
+def _filter(component_id: str, name: str, options: dict[str, str]) -> Component:
+    """Return a labelled choice. `options` maps each value to what the page calls it."""
+    return html.Div(
+        [
+            html.Label(name, htmlFor=component_id),
+            dcc.Dropdown(
+                id=component_id,
+                options=[
+                    {"value": value, "label": label}
+                    for value, label in sorted(options.items(), key=lambda item: item[1].casefold())
+                ],
+                # Screen readers read this and not the label, so it also names the choice.
+                placeholder=f"All {name.lower()}s",
+            ),
+        ]
+    )
+
+
+def _grid(answers: Sequence[Answer]) -> Component:
+    grid: Component = AgGrid(
+        id=ANSWER_LIST_ID,
+        rowData=[answer_row(answer) for answer in answers],
+        getRowId="params.data.answer_id",
+        defaultColDef={"suppressHeaderFilterButton": True, "suppressHeaderMenuButton": True},
+        columnDefs=[
+            {
+                "field": "clause_type",
+                "headerName": "Clause",
+                "filter": "agTextColumnFilter",
+                "flex": 2,
+                "minWidth": 106,
+                "wrapText": True,
+                "autoHeight": True,
+                "cellStyle": {"lineHeight": 1.4, "paddingBlock": "0.6rem"},
+            },
+            {"field": "answer", "headerName": "Model's answer", "flex": 3, "minWidth": 85},
+            {
+                "field": "confidence",
+                "headerName": "Confidence",
+                "width": 122,
+                "resizable": False,
+                "sort": "asc",
+                "valueFormatter": {"function": "params.data.confidence_text"},
+            },
+            {"field": "contract", "headerName": "Contract", "flex": 2, "minWidth": 130},
+            # Two contracts could have the same title, so the filter needs the id.
+            {"field": "contract_id", "filter": "agTextColumnFilter", "hide": True},
+        ],
+        dashGridOptions={
+            "rowSelection": {
+                "mode": "singleRow",
+                "checkboxes": False,
+                "enableClickSelection": True,
+            },
+            # Narrower than usual, so a small screen has room for three columns.
+            "theme": {"function": "themeQuartz.withParams({cellHorizontalPadding: 10})"},
+            # The arrow keys move between the cells. Tab leaves the list, so the contract is a
+            # single step away.
+            "tabToNextCell": {"function": "false"},
+        },
+        style={"height": "100%"},
+    )
+    return grid

@@ -1,4 +1,4 @@
-.PHONY: run data answers score databricks check-databricks viewer viewer-build check check-python check-viewer check-model format lint types test build image fix
+.PHONY: run data answers score databricks check-databricks viewer viewer-build check check-python check-viewer check-model format lint types test browser build image fix
 
 # A file with settings. Without it, they come from the environment alone.
 ENV_FILE ?= .env
@@ -42,8 +42,12 @@ lint:
 types:
 	uv run mypy
 
-test:
+test: browser
 	uv run pytest --cov --cov-report=term-missing
+
+# The browser for the tests, 300 MB on disk. Downloads nothing if it is already there.
+browser:
+	uv run playwright install --only-shell chromium
 
 # The wheel has to bring the built viewer, because the app must run without Node.
 build:

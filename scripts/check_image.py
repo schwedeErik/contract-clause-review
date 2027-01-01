@@ -1,7 +1,7 @@
 """Starts the Docker image with the limits of the free host and uses the app like a browser.
 
 `python -m scripts.check_image IMAGE` fails if the image runs as root, does not answer or needs
-more memory than the host has. It prints the start time and the highest memory use.
+more memory than the host has. It prints the start time, what is sent and the highest memory use.
 """
 
 import argparse
@@ -10,18 +10,23 @@ import re
 import subprocess
 import time
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from statistics import median
 from typing import Any
 
+from clause_review.ui.answer_list import ANSWER_LIST_ID
 from clause_review.ui.app import HEALTH_PATH
-from clause_review.ui.layout import ANSWER_LIST_ID, PASSAGE_ID
+from clause_review.ui.layout import SHOWN_CONTRACT_ID, VIEWER_ID
+from scripts.callback_request import callback_request
 
 MEMORY_LIMIT_MB = 512
 CPUS = 0.1
 # Not the port in the Dockerfile, so the check also shows that the server follows PORT.
 CONTAINER_PORT = 10000
 START_TIMEOUT_SECONDS = 120
+# Enough to show what a second answer sends. All of them would only take time.
+SECOND_ANSWERS = 10
 
 
 def main() -> None:
@@ -58,12 +63,12 @@ def check(container: str, url: str) -> None:
     files = load_page(url)
     print(f"Page loaded with {files} files")
 
-    rows = list(answer_rows(json.loads(fetch(f"{url}/_dash-layout"))))
+    layout = fetch(f"{url}/_dash-layout")
+    rows = list(answer_rows(json.loads(layout)))
     if not rows:
         raise RuntimeError("The page lists no answers.")
-    for row in rows:
-        select(url, row)
-    print(f"{len(rows)} answers selected")
+    print(f"{len(rows)} answers listed in {len(layout) / 1000:.0f} kB")
+    open_every_contract(url, rows)
 
     user = docker("exec", container, "id", "-u")
     if user == "0":
@@ -112,17 +117,50 @@ def answer_rows(component: Any) -> Iterator[dict[str, Any]]:
         yield from answer_rows(properties.get("children"))
 
 
-def select(url: str, row: dict[str, Any]) -> None:
-    """Send the request that the browser sends when a row is selected."""
-    body = {
-        "output": f"{PASSAGE_ID}.children",
-        "outputs": {"id": PASSAGE_ID, "property": "children"},
-        "inputs": [{"id": ANSWER_LIST_ID, "property": "selectedRows", "value": [row]}],
-        "changedPropIds": [f"{ANSWER_LIST_ID}.selectedRows"],
+def open_every_contract(url: str, rows: list[dict[str, Any]]) -> None:
+    """Open every contract, go on to a second answer in some, and print what that sends."""
+    callbacks = json.loads(fetch(f"{url}/_dash-dependencies"))
+    by_contract: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        by_contract.setdefault(row["contract_id"], []).append(row)
+
+    first: list[int] = []
+    second: list[int] = []
+    seconds: list[float] = []
+    for contract_id, (row, *others) in by_contract.items():
+        start = time.monotonic()
+        first.append(select(url, callbacks, row, shown_contract=None))
+        seconds.append(time.monotonic() - start)
+        if others and len(second) < SECOND_ANSWERS:
+            second.append(select(url, callbacks, others[0], shown_contract=contract_id))
+    print(
+        f"{len(first)} contracts opened, median {median(first) / 1000:.0f} kB in "
+        f"{median(seconds):.1f} s, largest {max(first) / 1000:.0f} kB, slowest {max(seconds):.1f} s"
+    )
+    if second:
+        print(f"Next answer in the same contract: at most {max(second) / 1000:.1f} kB")
+
+
+def select(
+    url: str, callbacks: list[dict[str, Any]], row: dict[str, Any], shown_contract: str | None
+) -> int:
+    """Send the request that the browser sends when a row is selected. Return the answer's size.
+
+    `shown_contract` is the contract that the page already has, whose text must not come again.
+    """
+    values: Mapping[str, Any] = {
+        f"{ANSWER_LIST_ID}.selectedRows": [row],
+        f"{SHOWN_CONTRACT_ID}.data": shown_contract,
     }
-    answer = fetch(f"{url}/_dash-update-component", json.dumps(body).encode()).decode()
-    if row["clause_type"] not in answer:
-        raise RuntimeError(f"Selecting {row['clause_type']} did not show it.")
+    body = callback_request(callbacks, f"{VIEWER_ID}.text", values)
+    answer = fetch(f"{url}/_dash-update-component", json.dumps(body).encode())
+    viewer = json.loads(answer)["response"][VIEWER_ID]
+    if viewer["label"] != f"Text of {row['contract']}":
+        raise RuntimeError(f"Selecting {row['answer_id']} did not show it.")
+    # A contract that cannot be loaded comes as an empty text.
+    if bool(viewer.get("text")) == (shown_contract == row["contract_id"]):
+        raise RuntimeError(f"{row['answer_id']}: the contract text is missing or came twice.")
+    return len(answer)
 
 
 def fetch(url: str, body: bytes | None = None) -> bytes:

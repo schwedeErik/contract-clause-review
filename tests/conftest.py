@@ -1,4 +1,4 @@
-"""Invented data that several tests load."""
+"""Invented contracts, answers and labels that several tests load."""
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -6,9 +6,14 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from clause_review.data.parquet import write_contracts, write_labels
-from clause_review.domain.answers import Contract, Passage
-from clause_review.domain.labels import Label
+from clause_review.data.parquet import write_answers, write_contracts, write_labels
+from clause_review.data.parquet_repository import ParquetRepository
+from clause_review.domain.answers import Answer, Contract, Passage
+from clause_review.domain.labels import CLAUSE_TYPES, Label
+
+CONTRACTS = 102
+# The length of the longest real contract.
+LONGEST_TEXT = 300_768
 
 type WriteAnswers = Callable[[Sequence[tuple[object, ...]]], None]
 
@@ -17,8 +22,26 @@ LAW = "governed by the laws of Ireland"
 BEFORE = "§ 1 “Café” – Übergabe 𝒜 😀\r\n\tIt's `here` \\n 100 %. "  # noqa: RUF001
 
 
+@pytest.fixture(scope="session")
+def data_folder(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Return a folder with one answer for each of 102 invented contracts and 8 clause types."""
+    folder = tmp_path_factory.mktemp("data")
+    write_invented_data(folder)
+    return folder
+
+
+@pytest.fixture(scope="session")
+def repository(data_folder: Path) -> ParquetRepository:
+    return ParquetRepository(data_folder)
+
+
+@pytest.fixture(scope="session")
+def answers(repository: ParquetRepository) -> dict[str, Answer]:
+    return {answer.answer_id: answer for answer in repository.list_answers()}
+
+
 @pytest.fixture
-def data_folder(tmp_path: Path, write_answers: WriteAnswers) -> Path:
+def upload_folder(tmp_path: Path, write_answer_rows: WriteAnswers) -> Path:
     """A folder with the three Parquet files, with text that is easy to damage."""
     long_text = BEFORE + LAW + " ü" * 150_000
     law = Passage(LAW, len(BEFORE), len(BEFORE) + len(LAW))
@@ -27,7 +50,7 @@ def data_folder(tmp_path: Path, write_answers: WriteAnswers) -> Path:
         [Contract("a", "Long § contract", long_text), Contract("b", "Short", "No clauses.")],
     )
     write_labels(tmp_path / "labels.parquet", [Label("a", "Governing Law", law)])
-    write_answers(
+    write_answer_rows(
         [
             ("1", "a", "Governing Law", 0.1 + 0.2, law.start, law.end, law.text),
             ("2", "b", "Governing Law", 1 / 3, None, None, None),
@@ -37,7 +60,7 @@ def data_folder(tmp_path: Path, write_answers: WriteAnswers) -> Path:
 
 
 @pytest.fixture
-def write_answers(tmp_path: Path) -> WriteAnswers:
+def write_answer_rows(tmp_path: Path) -> WriteAnswers:
     """Replaces the file with the answers."""
 
     def write(rows: Sequence[tuple[object, ...]]) -> None:
@@ -51,3 +74,50 @@ def write_answers(tmp_path: Path) -> WriteAnswers:
             connection.execute(f"COPY answers TO '{tmp_path / 'answers.parquet'}' (FORMAT parquet)")
 
     return write
+
+
+def write_invented_data(folder: Path) -> None:
+    """Write `contracts.parquet` and `answers.parquet`. The first contract is the longest."""
+    contracts = [_contract(number) for number in range(1, CONTRACTS + 1)]
+    write_contracts(folder / "contracts.parquet", contracts)
+    write_answers(
+        folder / "answers.parquet",
+        [
+            _answer(contract, number, clause_type)
+            for contract in contracts
+            for number, clause_type in enumerate(CLAUSE_TYPES)
+        ],
+    )
+
+
+def _contract(number: int) -> Contract:
+    # The emoji is one character in Python and two in JavaScript.
+    parts = [f"INVENTED CONTRACT {number} 🖋\n"]
+    length = LONGEST_TEXT if number == 1 else 26_000
+    clauses = [_sentence(number, clause_type) for clause_type in CLAUSE_TYPES]
+    filler = "The parties meet twice a year and keep a written record of each meeting. " * 5
+    share = (length - sum(map(len, clauses))) // len(clauses)
+    for clause in clauses:
+        parts.append((filler * (share // len(filler) + 1))[:share])
+        parts.append(f"\n{clause}\n")
+    return Contract(f"invented-{number:03}", f"Invented contract {number:03}", "".join(parts))
+
+
+def _sentence(number: int, clause_type: str) -> str:
+    return f"{clause_type}: what contract {number} says about it."
+
+
+def _answer(contract: Contract, number: int, clause_type: str) -> Answer:
+    contract_number = int(contract.contract_id.rpartition("-")[2])
+    quote = _sentence(contract_number, clause_type)
+    start = contract.text.index(quote)
+    found = (contract_number + number) % 4 != 0
+    return Answer(
+        answer_id=f"{contract.contract_id}-{number}",
+        contract_id=contract.contract_id,
+        contract_title=contract.title,
+        clause_type=clause_type,
+        # Different for every answer, so the order of the list is known.
+        confidence=((contract_number * 8 + number) * 509 % 816) / 816,
+        passage=Passage(quote, start, start + len(quote)) if found else None,
+    )

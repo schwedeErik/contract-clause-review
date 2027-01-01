@@ -9,12 +9,12 @@ from contextlib import closing, suppress
 from dataclasses import dataclass
 from pathlib import Path
 
-import duckdb
 from databricks import sql
 from urllib3.exceptions import HTTPError
 
 from clause_review.data.databricks import Connection
-from clause_review.data.scoring_input import DataFileError, read_answers, read_labels
+from clause_review.data.rows import DataFileError, read_rows
+from clause_review.data.scoring_input import read_answers, read_labels
 from clause_review.domain.answers import Passage
 from clause_review.domain.scoring import Question
 
@@ -213,18 +213,11 @@ def _compare(name: str, expected: list[Row], found: list[Row]) -> None:
 
 
 def _read_rows(path: Path, table: Table) -> list[Row]:
-    if not path.is_file():
-        raise DataFileError(f"There is no file {path}.")
     names = ", ".join(f'"{column.name}"' for column in table.columns)
-    try:
-        with duckdb.connect() as connection:
-            rows = connection.execute(f"SELECT {names} FROM read_parquet(?)", [str(path)])
-            found = rows.fetchall()
-    except duckdb.Error as error:
-        raise DataFileError(f"Cannot read {path}: {error}") from error
-    if not found:
+    rows = read_rows(f"SELECT {names} FROM read_parquet($file1)", path)
+    if not rows:
         raise DataFileError(f"{path} has no rows.")
-    return found
+    return rows
 
 
 def _check_passages(

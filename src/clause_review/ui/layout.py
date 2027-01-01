@@ -1,127 +1,96 @@
 """The parts of the page. They only turn data into components."""
 
-from typing import TypedDict
+from collections.abc import Sequence
 
-from dash import html
+from dash import dcc, html
 from dash.development.base_component import Component
-from dash_ag_grid import AgGrid
 
-from clause_review.domain.answers import Answer, Contract
+from clause_review.domain.answers import Answer
+from clause_review.ui.answer_list import answer_list
+from clause_review.ui.chart import confidence_chart
 from contract_viewer import ContractViewer
 
-ANSWER_LIST_ID = "answer-list"
-PASSAGE_ID = "passage"
+PASSAGE_HEADING_ID = "passage-heading"
+PASSAGE_DETAIL_ID = "passage-detail"
 VIEWER_ID = "contract-viewer"
+SHOWN_CONTRACT_ID = "shown-contract"
 
-NOT_FOUND = "No clause found"
-
-type Children = list[Component]
-
-
-class AnswerRow(TypedDict):
-    """One row of the answer list, as the browser sends it back."""
-
-    answer_id: str
-    clause_type: str
-    answer: str
-    confidence: float
+NO_SELECTION_HEADING = "Source passage"
+NO_SELECTION_DETAIL = "Select an answer to see where it comes from."
 
 
-def page(answers: list[Answer]) -> Component:
-    """Return the whole page."""
+def page(answers: Sequence[Answer]) -> Component:
+    """Return the whole page. It contains no contract text."""
     return html.Div(
         className="page",
         children=[
-            html.Header(
-                [
-                    html.H1("Contract clause review"),
-                    html.P("Check what a model found in a contract, and where it found it."),
-                    html.P(
-                        "Sample data: this contract and its answers are made up.",
-                        className="notice",
-                    ),
-                ]
-            ),
+            _header(),
             html.Main(
                 [
-                    html.Section(
-                        [html.H2("Answers"), _answer_list(answers)],
-                        className="panel",
+                    html.Div(
+                        [
+                            html.Section(_chart(answers), className="panel"),
+                            html.Section(
+                                [html.H2("Answers"), *answer_list(answers)], className="panel"
+                            ),
+                        ],
+                        className="column",
                     ),
-                    html.Section(
-                        passage_view(None, None),
-                        id=PASSAGE_ID,
-                        className="panel",
-                    ),
+                    html.Section(_passage(), className="panel passage"),
                 ]
             ),
         ],
     )
 
 
-def passage_view(answer: Answer | None, contract: Contract | None) -> Children:
-    """Return an answer's contract with the source passage marked, or a request to select one."""
-    if answer is None or contract is None:
-        return [html.H2("Source passage"), html.P("Select an answer to see where it comes from.")]
-    passage = answer.passage
+def _header() -> Component:
+    return html.Header(
+        [
+            html.H1("Contract clause review"),
+            html.P("Check what a model found in a contract, and where it found it."),
+            html.P(
+                [
+                    "These are real, public contracts from ",
+                    html.A("CUAD", href="https://www.atticusprojectai.org/cuad"),
+                    " by The Atticus Project. The answers come from a ",
+                    html.A("published model", href="https://zenodo.org/records/4599830"),
+                    " by the same authors. They can be wrong, and nobody has corrected them. "
+                    "Contracts and model: ",
+                    html.A("CC BY 4.0", href="https://creativecommons.org/licenses/by/4.0/"),
+                    ".",
+                ],
+                className="notice",
+            ),
+        ]
+    )
+
+
+def _chart(answers: Sequence[Answer]) -> list[Component]:
     return [
-        html.H2(f"{answer.clause_type} in {contract.title}"),
-        ContractViewer(
-            id=VIEWER_ID,
-            text=contract.text,
-            start=None if passage is None else passage.start,
-            end=None if passage is None else passage.end,
-            quote=None if passage is None else passage.text,
-            label=f"Text of {contract.title}",
+        html.H2("Confidence by clause type"),
+        html.P(
+            "Each mark is one answer. The confidence says how clearly the answer beat the other "
+            "candidates in the same contract. It is not the chance that the answer is right. "
+            "On top are the clauses whose passages have the lowest median confidence."
+        ),
+        dcc.Graph(
+            figure=confidence_chart(answers),
+            responsive=True,
+            config={"displayModeBar": False},
+            # Plotly takes the height from here, a class comes too late.
+            style={"height": "23rem"},
         ),
     ]
 
 
-def answer_row(answer: Answer) -> AnswerRow:
-    """Return the list row for an answer."""
-    return AnswerRow(
-        answer_id=answer.answer_id,
-        clause_type=answer.clause_type,
-        answer=NOT_FOUND if answer.passage is None else answer.passage.text,
-        confidence=answer.confidence,
-    )
+def _passage() -> list[Component]:
+    """Return the panel for the selected answer. The callback fills it part by part.
 
-
-def _answer_list(answers: list[Answer]) -> Component:
-    answer_list: Component = AgGrid(
-        id=ANSWER_LIST_ID,
-        rowData=[answer_row(answer) for answer in answers],
-        getRowId="params.data.answer_id",
-        columnDefs=[
-            {
-                "field": "clause_type",
-                "headerName": "Clause",
-                "flex": 2,
-                "minWidth": 105,
-                "wrapText": True,
-                "autoHeight": True,
-                "cellStyle": {"lineHeight": 1.4, "paddingBlock": "0.6rem"},
-            },
-            {"field": "answer", "headerName": "Model's answer", "flex": 3, "minWidth": 85},
-            {
-                "field": "confidence",
-                "headerName": "Confidence",
-                "width": 115,
-                "resizable": False,
-                "valueFormatter": {"function": "d3.format('.0%')(params.value)"},
-            },
-        ],
-        dashGridOptions={
-            "rowSelection": {
-                "mode": "singleRow",
-                "checkboxes": False,
-                "enableClickSelection": True,
-            },
-            "domLayout": "autoHeight",
-            # The arrow keys move between the cells. Tab leaves the list, so the contract is a
-            # single step away.
-            "tabToNextCell": {"function": "false"},
-        },
-        style={"height": None},
-    )
-    return answer_list
+    The store remembers which contract the viewer has, so its text is not sent again.
+    """
+    return [
+        html.H2(NO_SELECTION_HEADING, id=PASSAGE_HEADING_ID),
+        html.P(NO_SELECTION_DETAIL, id=PASSAGE_DETAIL_ID),
+        ContractViewer(id=VIEWER_ID),
+        dcc.Store(id=SHOWN_CONTRACT_ID),
+    ]

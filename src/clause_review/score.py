@@ -5,7 +5,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from clause_review.data.scoring_input import DataFileError, read_answers, read_labels
+from clause_review.data.rows import DataFileError
+from clause_review.data.scoring_input import read_answers, read_labels
 from clause_review.domain.scoring import (
     AnswerCountError,
     Outcome,

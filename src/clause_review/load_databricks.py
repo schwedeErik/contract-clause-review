@@ -9,7 +9,7 @@ from pathlib import Path
 
 from clause_review.data.databricks import DatabricksError, Settings, SettingsError, connect
 from clause_review.data.databricks_tables import LoadError, load, read_files
-from clause_review.data.scoring_input import DataFileError
+from clause_review.data.rows import DataFileError
 
 
 def main(arguments: Sequence[str] | None = None) -> None:

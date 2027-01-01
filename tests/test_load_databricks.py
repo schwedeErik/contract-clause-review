@@ -121,11 +121,11 @@ def error_message(folder: Path) -> str:
 
 
 def test_command_fills_the_tables_and_prints_the_row_counts(
-    data_folder: Path, databricks: FakeDatabricks, capsys: pytest.CaptureFixture[str]
+    upload_folder: Path, databricks: FakeDatabricks, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    load_databricks.main([str(data_folder)])
+    load_databricks.main([str(upload_folder)])
 
-    assert databricks.published == read_files(data_folder)
+    assert databricks.published == read_files(upload_folder)
     assert len(databricks.statements) == STATEMENTS
     output = capsys.readouterr().out
     assert output.splitlines()[1:] == [
@@ -137,26 +137,26 @@ def test_command_fills_the_tables_and_prints_the_row_counts(
 
 
 def test_second_run_replaces_the_rows(
-    data_folder: Path, databricks: FakeDatabricks, write_answers: WriteAnswers
+    upload_folder: Path, databricks: FakeDatabricks, write_answer_rows: WriteAnswers
 ) -> None:
-    load_databricks.main([str(data_folder)])
-    write_answers([("3", "b", "Governing Law", 0.5, None, None, None)])
-    load_databricks.main([str(data_folder)])
+    load_databricks.main([str(upload_folder)])
+    write_answer_rows([("3", "b", "Governing Law", 0.5, None, None, None)])
+    load_databricks.main([str(upload_folder)])
 
-    assert databricks.published == read_files(data_folder)
+    assert databricks.published == read_files(upload_folder)
 
 
 @pytest.mark.parametrize("fail_at", range(1, STATEMENTS + 1))
 def test_failed_run_keeps_the_earlier_rows(
-    data_folder: Path, databricks: FakeDatabricks, write_answers: WriteAnswers, fail_at: int
+    upload_folder: Path, databricks: FakeDatabricks, write_answer_rows: WriteAnswers, fail_at: int
 ) -> None:
-    load_databricks.main([str(data_folder)])
+    load_databricks.main([str(upload_folder)])
     before = dict(databricks.published)
-    write_answers([("3", "b", "Governing Law", 0.5, None, None, None)])
+    write_answer_rows([("3", "b", "Governing Law", 0.5, None, None, None)])
     databricks.statements.clear()
     databricks.fail_at = fail_at
 
-    message = error_message(data_folder)
+    message = error_message(upload_folder)
 
     assert "no table was left partly filled. the daily quota is used up" in message
     assert databricks.published == before
@@ -165,54 +165,56 @@ def test_failed_run_keeps_the_earlier_rows(
 
 
 def test_first_run_that_fails_leaves_empty_tables(
-    data_folder: Path, databricks: FakeDatabricks
+    upload_folder: Path, databricks: FakeDatabricks
 ) -> None:
     databricks.fail_at = STATEMENTS
 
-    error_message(data_folder)
+    error_message(upload_folder)
 
     assert databricks.published == {table.name: [] for table in TABLES}
 
 
 def test_lost_row_is_noticed_before_the_commit(
-    data_folder: Path, databricks: FakeDatabricks
+    upload_folder: Path, databricks: FakeDatabricks
 ) -> None:
     databricks.damage = True
 
-    assert "contracts: 1 rows in Databricks, 2 in the file" in error_message(data_folder)
+    assert "contracts: 1 rows in Databricks, 2 in the file" in error_message(upload_folder)
     assert "COMMIT" not in databricks.statements
 
 
 def test_changed_character_is_noticed_before_the_commit(
-    data_folder: Path, databricks: FakeDatabricks
+    upload_folder: Path, databricks: FakeDatabricks
 ) -> None:
-    rows = read_files(data_folder)
+    rows = read_files(upload_folder)
     contract_id, title, text = rows["contracts"][0]
     rows["contracts"][0] = (contract_id, title, str(text).replace("é", "e"))
 
     with pytest.raises(LoadError, match="contracts: 1 of 2 rows changed on the way"):
-        load(databricks, "main", "review", data_folder, rows)
+        load(databricks, "main", "review", upload_folder, rows)
 
     assert databricks.published["contracts"] == []
 
 
 @pytest.mark.parametrize("table", TABLES, ids=lambda table: table.name)
 def test_missing_file_is_named_before_anything_is_sent(
-    data_folder: Path, databricks: FakeDatabricks, table: Table
+    upload_folder: Path, databricks: FakeDatabricks, table: Table
 ) -> None:
-    file = data_folder / table.file_name
+    file = upload_folder / table.file_name
     file.unlink()
 
-    assert error_message(data_folder) == f"Nothing was sent to Databricks. There is no file {file}."
+    assert (
+        error_message(upload_folder) == f"Nothing was sent to Databricks. There is no file {file}."
+    )
     assert databricks.statements == []
 
 
 def test_missing_setting_is_named_before_anything_is_sent(
-    data_folder: Path, databricks: FakeDatabricks, monkeypatch: pytest.MonkeyPatch
+    upload_folder: Path, databricks: FakeDatabricks, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("DATABRICKS_TOKEN")
 
-    assert "Missing settings: DATABRICKS_TOKEN." in error_message(data_folder)
+    assert "Missing settings: DATABRICKS_TOKEN." in error_message(upload_folder)
     assert databricks.statements == []
 
 
@@ -226,15 +228,15 @@ def test_missing_setting_is_named_before_anything_is_sent(
     ],
 )
 def test_answers_that_cannot_be_right_are_not_sent(
-    data_folder: Path,
+    upload_folder: Path,
     databricks: FakeDatabricks,
-    write_answers: WriteAnswers,
+    write_answer_rows: WriteAnswers,
     answers: list[Row],
     problem: str,
 ) -> None:
-    write_answers(answers)
+    write_answer_rows(answers)
 
-    message = error_message(data_folder)
+    message = error_message(upload_folder)
 
     assert "answers.parquet" in message
     assert problem in message

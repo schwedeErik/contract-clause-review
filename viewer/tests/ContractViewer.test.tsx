@@ -23,6 +23,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("without a contract", () => {
+  it("shows nothing, and then the contract once it is there", () => {
+    const { rerender } = render(<ContractViewer text={null} />);
+
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
+
+    rerender(<ContractViewer text={TEXT} start={14} end={19} />);
+    expect(mark()?.textContent).toBe("1 May");
+  });
+});
+
 describe("a passage", () => {
   it("is marked inside the full text", () => {
     render(<ContractViewer text={TEXT} start={14} end={19} />);

@@ -24,19 +24,21 @@ SETTINGS = workspace()
 
 
 @pytest.mark.skipif(SETTINGS is None, reason="needs the DATABRICKS_ settings")
-def test_real_workspace_keeps_every_character_and_discards_failed_loads(data_folder: Path) -> None:
+def test_real_workspace_keeps_every_character_and_discards_failed_loads(
+    upload_folder: Path,
+) -> None:
     assert SETTINGS is not None
     catalog, schema = SETTINGS.catalog, f"clause_review_check_{uuid4().hex[:8]}"
-    rows = read_files(data_folder)
+    rows = read_files(upload_folder)
 
     with connect(SETTINGS) as connection:
         try:
-            load(connection, catalog, schema, data_folder, rows)
-            load(connection, catalog, schema, data_folder, rows)
+            load(connection, catalog, schema, upload_folder, rows)
+            load(connection, catalog, schema, upload_folder, rows)
 
             wrong = rows | {"labels": rows["labels"] * 2}
             with pytest.raises(LoadError):
-                load(connection, catalog, schema, data_folder, wrong)
+                load(connection, catalog, schema, upload_folder, wrong)
 
             # A second session sees only what was committed.
             with connect(SETTINGS) as other:
