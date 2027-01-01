@@ -16,7 +16,10 @@ logger = logging.getLogger(__name__)
 def open_repository(folder: Path, environment: Mapping[str, str]) -> PageRepository:
     """Return Databricks with the files as its copy, or the files alone without its settings.
 
-    Nothing is read yet, so this does not fail if a file is missing or Databricks is away.
+    It does not ask Databricks yet, so it works the same if Databricks is away.
+
+    Raises:
+        RepositoryError: If there are settings for Databricks and the files cannot be read.
     """
     files = ParquetRepository(folder)
     try:

@@ -27,8 +27,8 @@ class FallbackRepository:
 
     Databricks is used only after a check in the background: it answers, and it holds the same data
     as the copy. So the answers are the same whatever the source is, and an answer always belongs to
-    the contract text next to it. Creating the object starts no thread and asks nobody, so a server
-    may fork after that.
+    the contract text next to it. Creating the object starts no thread and does not connect, so a
+    server may fork after that.
     """
 
     def __init__(
@@ -39,33 +39,34 @@ class FallbackRepository:
         patience: float = PATIENCE_SECONDS,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        """Remember both sources.
+        """Read from the copy what Databricks is compared with.
 
         Args:
             databricks: The source to prefer.
             copy: The source that always answers.
             patience: How many seconds `get_contract` waits for Databricks.
             clock: Returns the time in seconds.
+
+        Raises:
+            RepositoryError: If the copy cannot be read or an answer cannot be right.
         """
         self._databricks = databricks
         self._copy = copy
         self._patience = patience
         self._clock = clock
+        # Here and not in the check: a process that ends while DuckDB runs in a daemon crashes.
+        self._answers = copy.list_answers()
+        self._digests = copy.contract_digests()
         self._lock = Lock()
         # The lock guards everything below.
         self._source = Source.STARTING
         self._checking = False
         self._pause = FIRST_PAUSE_SECONDS
         self._next_check = clock()
-        self._digests: dict[str, str] = {}
 
     def list_answers(self) -> list[Answer]:
-        """Return all answers from the copy. Databricks is only used if it holds the same ones.
-
-        Raises:
-            RepositoryError: If the copy cannot be read or an answer cannot be right.
-        """
-        return self._copy.list_answers()
+        """Return all answers of the copy. Databricks is only used if it holds the same ones."""
+        return list(self._answers)
 
     def get_contract(self, contract_id: str) -> Contract:
         """Return a contract, from the copy if Databricks fails or takes too long.
@@ -107,16 +108,14 @@ class FallbackRepository:
 
     def _check(self) -> None:
         try:
-            if self._databricks.list_answers() != self._copy.list_answers():
+            if self._databricks.list_answers() != self._answers:
                 raise RepositoryError("Databricks holds other answers than the files.")
-            digests = self._copy.contract_digests()
-            if self._databricks.contract_digests() != digests:
+            if self._databricks.contract_digests() != self._digests:
                 raise RepositoryError("Databricks holds other contracts than the files.")
         except RepositoryError as error:
             self._use_copy(error)
             return
         with self._lock:
-            self._digests = digests
             self._checking = False
             self._source = Source.DATABRICKS
         logger.info("Contracts are now read from Databricks.")

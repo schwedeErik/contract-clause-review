@@ -1,4 +1,4 @@
-.PHONY: run data answers score databricks check-databricks viewer viewer-build check check-python check-viewer check-model format lint types test browser build image fix
+.PHONY: run data answers score databricks check-databricks compare-databricks viewer viewer-build check check-python check-viewer check-model format lint types test browser build image fix
 
 # A file with settings. Without it, they come from the environment alone.
 ENV_FILE ?= .env
@@ -8,7 +8,7 @@ with_settings = uv run $(if $(wildcard $(ENV_FILE)),--env-file $(ENV_FILE))
 VIEWER_FILES = ContractViewer.py contract_viewer.min.js contract_viewer.css
 
 run: ## Start the app on http://127.0.0.1:8050
-	uv run python -m clause_review
+	$(with_settings) python -m clause_review
 
 data: ## Download CUAD and write its contracts and expert labels to data/
 	uv run python -m clause_review.prepare_data
@@ -24,6 +24,9 @@ databricks: ## Load contracts, answers and labels from data/ into Databricks
 
 check-databricks: ## Test the loading against the real workspace, in a schema of its own
 	$(with_settings) pytest tests/test_databricks_workspace.py -rs
+
+compare-databricks: ## Compare the tables in Databricks with data/ and time the reads, without changing them
+	$(with_settings) pytest tests/test_databricks_reading.py -rsP
 
 check: check-python check-viewer ## Run every check except the Docker image
 

@@ -1,15 +1,18 @@
 """Invented contracts, answers and labels that several tests load."""
 
-from collections.abc import Callable, Sequence
+import threading
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
 import duckdb
 import pytest
+from databricks import sql
 
 from clause_review.data.parquet import write_answers, write_contracts, write_labels
 from clause_review.data.parquet_repository import ParquetRepository
 from clause_review.domain.answers import Answer, Contract, Passage
 from clause_review.domain.labels import CLAUSE_TYPES, Label
+from tests.fake_databricks import FakeWarehouse
 
 CONTRACTS = 102
 # The length of the longest real contract.
@@ -38,6 +41,19 @@ def repository(data_folder: Path) -> ParquetRepository:
 @pytest.fixture(scope="session")
 def answers(repository: ParquetRepository) -> dict[str, Answer]:
     return {answer.answer_id: answer for answer in repository.list_answers()}
+
+
+@pytest.fixture
+def warehouse(monkeypatch: pytest.MonkeyPatch, data_folder: Path) -> Iterator[FakeWarehouse]:
+    """Replace Databricks with an imitation that holds the invented data."""
+    warehouse = FakeWarehouse(data_folder)
+    monkeypatch.setattr(sql, "connect", warehouse.connect)
+    yield warehouse
+    # Let the background threads end before the next test.
+    warehouse.answers.set()
+    for thread in threading.enumerate():
+        if thread.name.startswith("databricks-"):
+            thread.join(timeout=10)
 
 
 @pytest.fixture
