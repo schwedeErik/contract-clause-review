@@ -81,6 +81,30 @@ table puts some of them together:
 - **"No clause found" is almost always right**, with any confidence: 272 of 275.
 - So a reviewer should check all passages, and not only those with a low confidence.
 
+## How far checking some of the answers gets
+
+The review planner on the overview page sorts the answers by confidence, the lowest first, and counts
+the errors up to each of them. This is the first quarter of each clause type, 26 of 102 answers:
+
+| Clause type | Errors | In the first quarter | In a random quarter, about |
+|---|---:|---:|---:|
+| Anti-Assignment | 9 | 3 | 2 |
+| Cap On Liability | 31 | 6 | 8 |
+| Change Of Control | 41 | 16 | 10 |
+| Expiration Date | 23 | 17 | 6 |
+| Governing Law | 4 | 2 | 1 |
+| Notice Period To Terminate Renewal | 32 | 17 | 8 |
+| Renewal Term | 19 | 11 | 5 |
+| Termination For Convenience | 48 | 18 | 12 |
+| **All, 204 of 816 answers** | **207** | **95** | **52** |
+
+- **The order helps, because the answers with 99% or more are mostly right.** It does not mean that
+  the confidence is the chance of being right, as the table above shows.
+- **It helps most for the Expiration Date, and not for Cap On Liability.** Some clause types have few
+  errors, so their numbers are weak evidence.
+- **The planner assumes that a person notices every error in an answer they check.** Other contracts
+  can turn out differently.
+
 The page calls an answer **uncertain** if its confidence is below 50%. Then all other candidates in
 the contract together weigh more than the chosen one. The limit follows from how the confidence is
 calculated. It was not chosen by looking at which answers are right.

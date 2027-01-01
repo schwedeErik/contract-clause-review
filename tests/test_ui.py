@@ -12,6 +12,7 @@ from dash import Dash
 from clause_review.data.parquet_repository import ParquetRepository
 from clause_review.data.repository import RepositoryError
 from clause_review.domain.answers import Answer, Contract
+from clause_review.domain.labels import CLAUSE_TYPES
 from clause_review.domain.scoring import Outcome, Question, judge_all, tally
 from clause_review.ui.answer_list import (
     ANSWER_COUNT_ID,
@@ -19,6 +20,7 @@ from clause_review.ui.answer_list import (
     CLAUSE_TYPE_FILTER_ID,
     CONTRACT_FILTER_ID,
     RESULT_FILTER_ID,
+    UP_TO_ID,
     answer_row,
 )
 from clause_review.ui.app import HEALTH_PATH, create_app
@@ -30,6 +32,7 @@ from clause_review.ui.layout import (
     VIEWER_ID,
 )
 from clause_review.ui.wording import confidence_text
+from contract_viewer import ReviewPlanner
 from scripts.callback_request import callback_request
 
 type Update = dict[str, dict[str, Any]]
@@ -130,6 +133,28 @@ def test_overview_counts_each_kind_of_error(app: Dash, recording: RecordingRepos
         "marked the wrong passage": counts[Outcome.WRONG_PASSAGE],
         "missed a clause": counts[Outcome.MISSED_CLAUSE],
     }
+
+
+def test_planner_gets_each_answer_once_with_its_result(
+    app: Dash, recording: RecordingRepository, answers: dict[str, Answer]
+) -> None:
+    outcomes = judge_all(
+        ((Question(a.contract_id, a.clause_type), a.passage) for a in answers.values()),
+        recording.list_labels(),
+    )
+    (planner,) = (part for part in app.layout._traverse() if isinstance(part, ReviewPlanner))
+    clauses = vars(planner)["clauses"]
+
+    assert [clause["name"] for clause in clauses] == sorted(CLAUSE_TYPES)
+    for clause in clauses:
+        for kind in ("right", "wrong"):
+            assert sorted(clause[kind]) == sorted(
+                answer.confidence
+                for answer in answers.values()
+                if answer.clause_type == clause["name"]
+                if outcomes[Question(answer.contract_id, answer.clause_type)].is_right
+                == (kind == "right")
+            )
 
 
 def test_mode_is_set_once_and_before_anything_is_drawn(app: Dash) -> None:
@@ -244,11 +269,35 @@ def test_filters_narrow_the_list_and_say_how_many_answers_are_left(
             f"{CLAUSE_TYPE_FILTER_ID}.value": clause_type,
             f"{CONTRACT_FILTER_ID}.value": contract_id,
             f"{RESULT_FILTER_ID}.value": result,
+            f"{UP_TO_ID}.data": None,
         },
     )
 
     assert set(update[ANSWER_LIST_ID]["filterModel"]) == columns
     assert update[ANSWER_COUNT_ID]["children"] == count
+
+
+def test_list_says_that_it_shows_only_the_least_confident_answers(
+    app: Dash, answers: dict[str, Answer]
+) -> None:
+    update = send(
+        app,
+        f"{ANSWER_LIST_ID}.filterModel",
+        {
+            f"{CLAUSE_TYPE_FILTER_ID}.value": "Governing Law",
+            f"{CONTRACT_FILTER_ID}.value": None,
+            f"{RESULT_FILTER_ID}.value": None,
+            f"{UP_TO_ID}.data": 0.25,
+        },
+    )
+    shown = [
+        a for a in answers.values() if a.clause_type == "Governing Law" if a.confidence <= 0.25
+    ]
+
+    assert set(update[ANSWER_LIST_ID]["filterModel"]) == {"clause_type", "confidence"}
+    assert update[ANSWER_COUNT_ID]["children"] == (
+        f"{len(shown)} of 816 answers, the least confident ones"
+    )
 
 
 def test_an_answer_opens_by_itself_if_the_filters_leave_only_this_one(
@@ -259,6 +308,7 @@ def test_an_answer_opens_by_itself_if_the_filters_leave_only_this_one(
         f"{CLAUSE_TYPE_FILTER_ID}.value": only.clause_type,
         f"{CONTRACT_FILTER_ID}.value": only.contract_id,
         f"{RESULT_FILTER_ID}.value": None,
+        f"{UP_TO_ID}.data": None,
     }
 
     update = send(app, f"{ANSWER_LIST_ID}.filterModel", filters)

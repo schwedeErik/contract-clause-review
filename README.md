@@ -10,15 +10,18 @@ It shows real data: 102 public contracts, and what a published RoBERTa model ans
 clause types in each of them. Legal experts marked the same contracts, so the app can also show how
 often the model is right.
 
+![A recording in the dark mode: a point moves along a curve, and a sentence says how many errors a person finds who checks that many answers](docs/images/planner.gif)
+
 ![The review page in the dark mode: the filtered list on the left, the marked source passage on the right](docs/images/review.jpg)
 
-![The overview in the light mode: how many answers are right, which ones found no clause or are uncertain, and the confidence against right answers](docs/images/overview.jpg)
+![The overview in the light mode: how many answers are right, the three kinds of error, and the review planner](docs/images/overview.jpg)
 
 ![A chart in the dark mode with one dot per answer: the confidence of each clause type, its median, and the label of one answer](docs/images/confidence.jpg)
 
-- **Overview** shows how often the model is right, and where it found nothing or is uncertain. A
-  click on a bar opens its answers in the list, and a click on a dot opens one answer with its
-  passage. Each chart has a table with its numbers.
+- **Overview** shows how often the model is right, and how many errors a person finds who checks only
+  some answers. Move the point, and a link opens these answers. Other charts show where the model
+  found nothing or is uncertain. A click on a bar opens its answers in the list, and a click on a dot
+  opens one answer with its passage. Each chart has a table with its numbers.
 - **Review** lists all answers, the lowest confidence first. Beside the list is the contract, with the
   source passage marked and in view. Each answer can be accepted or rejected.
 - **Light and dark mode:** the app starts in the mode of the system, and a switch changes it.
@@ -65,6 +68,9 @@ make score   # error rate per clause type, and the kinds of error
 - **For three of the eight clause types, it is wrong more often than "no clause found" would be.**
 - **For a passage, the confidence says little below 99%:** between 50% and 90%, 58 of 144 passages are
   right. So a reviewer should check all of them, and not only the uncertain ones.
+- **Somebody with little time should start with the lowest confidence.** The first 204 answers, a
+  quarter, hold 95 of the 207 errors. A random quarter would hold about 52. Cap On Liability is an
+  exception: there, the first quarter holds 6 of 31 errors, and a random one about 8.
 
 [docs/results.md](docs/results.md) has the numbers per clause type and per confidence, the rule for
 "right", and how to run the model again.
@@ -90,7 +96,7 @@ flowchart TB
 
     subgraph browser["Browser"]
         direction LR
-        viewer["<b>viewer</b> in React and TypeScript:<br>contract and decisions"] --> storage[("Local storage")]
+        viewer["<b>viewer</b> in React and TypeScript:<br>contract, decisions, review planner"] --> storage[("Local storage")]
     end
     server --> browser
 ```
@@ -101,8 +107,8 @@ flowchart TB
 | `src/clause_review/data` | Reads and writes contracts, answers and expert labels. |
 | `src/clause_review/ui` | The Dash pages. All charts share the Plotly template in `chart_template.py`, which has the colours for both modes. |
 | `src/clause_review/model` | Reads the published model and runs it. Not used by the app. |
-| `viewer` | The contract viewer and the visitor's decisions, in React and TypeScript, with their tests. |
-| `src/contract_viewer` | Both as Dash uses them from Python. Built from `viewer`. |
+| `viewer` | The contract viewer, the visitor's decisions and the review planner, in React and TypeScript, with their tests. |
+| `src/contract_viewer` | The same as Dash uses them from Python. Built from `viewer`. |
 | `scripts` | The check of the Docker image. |
 
 ### Main decisions
@@ -117,6 +123,8 @@ flowchart TB
    Otherwise the Parquet files answer, and the page says which source is active.
 5. [Decisions stay in the browser, outside Dash](docs/decisions/0005-decisions-stay-in-the-browser.md),
    because Dash sends what a callback names to the server.
+6. [The review planner uses Plotly.js directly](docs/decisions/0006-review-planner-component.md), so a
+   point can be dragged along a curve without asking the server. Its look comes from Python.
 
 ### Databricks
 

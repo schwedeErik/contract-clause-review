@@ -27,6 +27,8 @@ class Filters:
     clause_type: str | None = None
     contract_id: str | None = None
     result: Result | None = None
+    up_to: float | None = None
+    """The highest confidence. It comes from the review planner and has no field of its own."""
 
     def accept(self, answer: Answer) -> bool:
         """Return whether the list shows this answer."""
@@ -35,6 +37,7 @@ class Filters:
             and self.contract_id in (None, answer.contract_id)
             and (self.result is not Result.NOT_FOUND or answer.passage is None)
             and (self.result is not Result.UNCERTAIN or is_uncertain(answer))
+            and (self.up_to is None or answer.confidence <= self.up_to)
         )
 
     def grid_model(self) -> dict[str, Any]:
@@ -49,13 +52,20 @@ class Filters:
             for column, value in wanted.items()
             if value is not None
         }
+        limits = []
         if self.result is Result.UNCERTAIN:
-            model["confidence"] = {
-                "filterType": "number",
-                "type": "lessThan",
-                "filter": UNCERTAIN_BELOW,
-            }
+            limits.append(_limit("lessThan", UNCERTAIN_BELOW))
+        if self.up_to is not None:
+            limits.append(_limit("lessThanOrEqual", self.up_to))
+        if len(limits) == 1:
+            model["confidence"] = limits[0]
+        elif limits:
+            model["confidence"] = {"filterType": "number", "operator": "AND", "conditions": limits}
         return model
+
+
+def _limit(kind: str, confidence: float) -> dict[str, Any]:
+    return {"filterType": "number", "type": kind, "filter": confidence}
 
 
 def review_link(filters: Filters) -> str:
@@ -64,8 +74,10 @@ def review_link(filters: Filters) -> str:
         "result": filters.result,
         "clause": filters.clause_type,
         "contract": filters.contract_id,
+        "up-to": filters.up_to,
     }
-    return f"{REVIEW_PATH}?{urlencode({name: value for name, value in values.items() if value})}"
+    given = {name: value for name, value in values.items() if value is not None}
+    return f"{REVIEW_PATH}?{urlencode(given)}"
 
 
 def read_link(
@@ -73,7 +85,8 @@ def read_link(
 ) -> Filters | None:
     """Return the filters in the query of an address, `None` if there are none.
 
-    Anyone can write an address, so unknown names and values are left out.
+    Anyone can write an address, so unknown names and values are left out. The review planner in
+    `viewer/` writes such addresses too.
     """
     query = parse_qs((search or "").removeprefix("?"))
     clause_type = query.get("clause", [""])[0]
@@ -83,5 +96,15 @@ def read_link(
         clause_type=clause_type if clause_type in clause_types else None,
         contract_id=contract_id if contract_id in contract_ids else None,
         result=Result(result) if result in {kind.value for kind in Result} else None,
+        up_to=_confidence(query.get("up-to", [""])[0]),
     )
     return None if filters == Filters() else filters
+
+
+def _confidence(text: str) -> float | None:
+    try:
+        confidence = float(text)
+    except ValueError:
+        return None
+    # Not true for "nan", which is a number for Python.
+    return confidence if 0 <= confidence <= 1 else None

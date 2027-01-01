@@ -37,5 +37,5 @@
 .contract-viewer-text mark {
   padding: 0.12em 0;
   background: var(--mark, #ffd93b);
-  color: var(--on-mark, #14171f);
+  color: var(--on-mark, #1c1a10);
 }

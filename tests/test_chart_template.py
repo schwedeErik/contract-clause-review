@@ -12,13 +12,18 @@ import pytest
 from clause_review import ui
 from clause_review.ui.chart_template import (
     BARS,
+    BELOW_CURVE,
+    CURVE,
     DARK,
     DOTS,
     FONT,
+    HANDLE,
     IN_DARK_MODE,
     LIGHT,
     MEDIAN,
     REFERENCE,
+    REFERENCE_ON_MARK,
+    STEM,
     TEMPLATE,
     TRACK,
     area,
@@ -83,8 +88,21 @@ def test_lines_can_be_seen_through_the_areas_behind_them(colours: dict[str, str]
     assert contrast_ratio(reference, panel) >= 3
 
 
+@pytest.mark.parametrize("colours", MODES)
+def test_the_curve_and_its_point_can_be_seen(colours: dict[str, str]) -> None:
+    def contrast(front: str, back: str) -> float:
+        return contrast_ratio(colours.get(front, front), colours.get(back, back))
+
+    # The curve and the upright line are the edge of the area, so one of their sides is the panel.
+    for mark in (CURVE, STEM, HANDLE["line"]):
+        assert contrast(mark["color"], LIGHT["panel"]) >= 3
+    assert contrast(HANDLE["line"]["color"], HANDLE["color"]) >= 3
+    assert contrast(REFERENCE_ON_MARK["color"], BELOW_CURVE["fillcolor"]) >= 3
+
+
 def test_every_colour_of_a_chart_has_one_for_the_dark_mode() -> None:
     marks = [*DOTS.values(), *BARS.values(), TRACK, REFERENCE, MEDIAN, *map(area, DOTS)]
+    marks += [CURVE, BELOW_CURVE, REFERENCE_ON_MARK, STEM, HANDLE]
     used = re.findall(r"#[0-9a-f]{6}", json.dumps([TEMPLATE.to_plotly_json(), marks]))
 
     assert used

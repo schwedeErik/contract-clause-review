@@ -5,7 +5,8 @@ ENV_FILE ?= .env
 with_settings = uv run $(if $(wildcard $(ENV_FILE)),--env-file $(ENV_FILE))
 
 # What the app needs from the build of viewer/.
-VIEWER_FILES = ContractViewer.py DecisionBar.py DecisionProgress.py contract_viewer.min.js contract_viewer.css
+VIEWER_FILES = ContractViewer.py DecisionBar.py DecisionProgress.py ReviewPlanner.py \
+	contract_viewer.min.js contract_viewer.css
 
 run: ## Start the app on http://127.0.0.1:8050
 	$(with_settings) python -m clause_review

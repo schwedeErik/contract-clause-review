@@ -1,6 +1,7 @@
 """Checks the Parquet files in the repository, which later steps rely on."""
 
 import json
+from collections.abc import Collection
 from itertools import product
 from pathlib import Path
 from zipfile import ZipFile
@@ -8,9 +9,10 @@ from zipfile import ZipFile
 import duckdb
 import pytest
 
+from clause_review.data.parquet_repository import ParquetRepository
 from clause_review.data.scoring_input import read_answers, read_labels
 from clause_review.domain.labels import CLAUSE_TYPES
-from clause_review.domain.scoring import Outcome, judge_all, tally, tally_by_clause_type
+from clause_review.domain.scoring import Outcome, Question, judge_all, tally, tally_by_clause_type
 from clause_review.prepare_data import EXPECTED_CONTRACTS
 
 PROJECT = Path(__file__).parent.parent
@@ -38,6 +40,8 @@ def test_every_question_has_one_committed_answer_that_is_in_its_contract() -> No
     ) == sorted(product(texts, CLAUSE_TYPES))
     assert len({answer_id for answer_id, *_ in answers}) == len(answers) == 816
     assert all(0 < confidence <= 1 for _, _, _, confidence, *_ in answers)
+    # The review planner counts answers and the list cuts at a confidence. They agree without ties.
+    assert len({confidence for _, _, _, confidence, *_ in answers}) == len(answers)
     passages = [(row[1], *row[4:]) for row in answers if row[6] is not None]
     assert passages
     assert all(texts[contract_id][start:end] == text for contract_id, start, end, text in passages)
@@ -62,6 +66,37 @@ def test_documents_have_the_numbers_of_the_committed_answers() -> None:
     assert f"| {total.errors} ({total.error_rate:.1%}) |" in readme
     for count in (total.answers, *(total.counts[kind] for kind in kinds)):
         assert f"| {count} |" in readme
+
+
+def test_documents_say_how_many_errors_the_least_confident_answers_hold() -> None:
+    repository = ParquetRepository(DATA_FOLDER)
+    answers = sorted(repository.list_answers(), key=lambda answer: answer.confidence)
+    outcomes = judge_all(
+        ((Question(a.contract_id, a.clause_type), a.passage) for a in answers),
+        repository.list_labels(),
+    )
+    results = (PROJECT / "docs" / "results.md").read_text(encoding="utf-8").replace("**", "")
+    readme = " ".join((PROJECT / "README.md").read_text(encoding="utf-8").split())
+
+    def quarter(clause_types: Collection[str]) -> tuple[int, int, int, int]:
+        errors = [
+            not outcomes[Question(answer.contract_id, answer.clause_type)].is_right
+            for answer in answers
+            if answer.clause_type in clause_types
+        ]
+        size = round(len(errors) / 4)
+        return size, sum(errors), sum(errors[:size]), round(sum(errors) * size / len(errors))
+
+    for clause_type in CLAUSE_TYPES:
+        size, *numbers = quarter([clause_type])
+        assert size == 26
+        assert f"| {clause_type} | {' | '.join(map(str, numbers))} |" in results
+    size, total, first, random = quarter(CLAUSE_TYPES)
+    assert f"| All, {size} of 816 answers | {total} | {first} | {random} |" in results
+    assert f"first {size} answers, a quarter, hold {first} of the {total} errors" in readme
+    assert f"A random quarter would hold about {random}." in readme
+    _, total, first, random = quarter(["Cap On Liability"])
+    assert f"holds {first} of {total} errors, and a random one about {random}." in readme
 
 
 @pytest.mark.skipif(

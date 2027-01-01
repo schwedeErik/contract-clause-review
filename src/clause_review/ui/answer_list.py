@@ -20,6 +20,7 @@ CLAUSE_TYPE_FILTER_ID = "clause-type-filter"
 CONTRACT_FILTER_ID = "contract-filter"
 RESULT_FILTER_ID = "result-filter"
 CLEAR_FILTERS_ID = "clear-filters"
+UP_TO_ID = "up-to"
 
 # More than a wide screen shows in one line. The contract viewer has the whole passage.
 _LONGEST_PREVIEW = 120
@@ -86,13 +87,19 @@ def answer_list(answers: Sequence[Answer]) -> list[Component]:
             ],
             className="list-status",
         ),
+        # The review planner narrows the list to the answers up to this confidence.
+        dcc.Store(id=UP_TO_ID),
         html.Div(_grid(answers), className="answer-list"),
     ]
 
 
-def count_text(shown: int, total: int) -> str:
-    """Return the sentence that says how many answers pass the filters."""
-    return f"{total} answers" if shown == total else f"{shown} of {total} answers"
+def count_text(shown: int, total: int, least_confident: bool = False) -> str:
+    """Return the sentence that says how many answers pass the filters.
+
+    `least_confident` says that the list has a limit that no field shows.
+    """
+    text = f"{total} answers" if shown == total else f"{shown} of {total} answers"
+    return f"{text}, the least confident ones" if least_confident else text
 
 
 def _preview(text: str) -> str:

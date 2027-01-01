@@ -3,6 +3,7 @@ import { ClauseCell } from "./ClauseCell";
 export { ContractViewer } from "./ContractViewer";
 export { DecisionBar } from "./DecisionBar";
 export { DecisionProgress } from "./DecisionProgress";
+export { ReviewPlanner } from "./ReviewPlanner";
 
 declare global {
   interface Window {

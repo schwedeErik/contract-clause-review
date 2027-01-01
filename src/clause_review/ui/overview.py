@@ -14,14 +14,17 @@ from clause_review.domain.triage import UNCERTAIN_BELOW, count_by_clause_type, m
 from clause_review.ui.attention_chart import attention_chart
 from clause_review.ui.calibration_chart import calibration_chart
 from clause_review.ui.confidence_chart import confidence_chart
-from clause_review.ui.filters import Filters, Result, review_link
-from clause_review.ui.mode import chart_in_both_modes
+from clause_review.ui.filters import REVIEW_PATH, Filters, Result, review_link
+from clause_review.ui.mode import chart_in_both_modes, light_figure
+from clause_review.ui.planner_chart import planner_chart
 from clause_review.ui.wording import FOUND, NOT_FOUND, UNCERTAIN, confidence_text, group_text
+from contract_viewer import ReviewPlanner
 
 _ATTENTION_CHART_ID = "attention-chart"
 _CALIBRATION_CHART_ID = "calibration-chart"
 _CONFIDENCE_CHART_ID = "confidence-chart"
-CHART_IDS = (_ATTENTION_CHART_ID, _CALIBRATION_CHART_ID, _CONFIDENCE_CHART_ID)
+PLANNER_ID = "review-planner"
+CHART_IDS = (_ATTENTION_CHART_ID, _CALIBRATION_CHART_ID, _CONFIDENCE_CHART_ID, PLANNER_ID)
 # The custom data of their marks is the link to the answers.
 CHARTS_WITH_LINKS = (_ATTENTION_CHART_ID, _CONFIDENCE_CHART_ID)
 
@@ -33,6 +36,7 @@ def overview(answers: Sequence[Answer], outcomes: Mapping[Question, Outcome]) ->
     """Return the panels of the overview page. `outcomes` says which answers are right."""
     return [
         html.Section(_result(outcomes), className="result"),
+        html.Section(_planner(answers, outcomes), className="panel wide"),
         html.Section(_attention(answers), className="panel"),
         html.Section(_calibration(answers, outcomes), className="panel"),
         html.Section(_confidence(answers), className="panel wide"),
@@ -72,6 +76,24 @@ def _result(outcomes: Mapping[Question, Outcome]) -> list[Component]:
                 for name, (number, text) in parts.items()
             ]
         ),
+    ]
+
+
+def _planner(answers: Sequence[Answer], outcomes: Mapping[Question, Outcome]) -> list[Component]:
+    """Return the panel that says how many errors a person finds who checks some answers."""
+    confidences: defaultdict[tuple[str, bool], list[float]] = defaultdict(list)
+    for answer in answers:
+        is_right = outcomes[Question(answer.contract_id, answer.clause_type)].is_right
+        confidences[answer.clause_type, is_right].append(answer.confidence)
+    clauses = [
+        ReviewPlanner.Clauses(
+            name=name, right=confidences[name, True], wrong=confidences[name, False]
+        )
+        for name in sorted({answer.clause_type for answer in answers})
+    ]
+    return [
+        ReviewPlanner(id=PLANNER_ID, clauses=clauses, reviewPath=REVIEW_PATH),
+        light_figure(planner_chart(), PLANNER_ID),
     ]
 
 

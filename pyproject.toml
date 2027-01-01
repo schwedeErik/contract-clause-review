@@ -30,6 +30,7 @@ extend-exclude = [
     "src/contract_viewer/ContractViewer.py",
     "src/contract_viewer/DecisionBar.py",
     "src/contract_viewer/DecisionProgress.py",
+    "src/contract_viewer/ReviewPlanner.py",
 ]
 
 [tool.ruff.lint]
@@ -58,6 +59,7 @@ module = [
     "contract_viewer.ContractViewer",
     "contract_viewer.DecisionBar",
     "contract_viewer.DecisionProgress",
+    "contract_viewer.ReviewPlanner",
 ]
 ignore_errors = true
 
