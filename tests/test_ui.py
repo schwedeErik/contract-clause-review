@@ -12,6 +12,7 @@ from dash import Dash
 from clause_review.data.parquet_repository import ParquetRepository
 from clause_review.data.repository import RepositoryError
 from clause_review.domain.answers import Answer, Contract
+from clause_review.domain.scoring import Outcome, Question, judge_all, tally
 from clause_review.ui.answer_list import (
     ANSWER_COUNT_ID,
     ANSWER_LIST_ID,
@@ -107,7 +108,42 @@ def test_overview_says_how_many_answers_are_right(
     layout = app.server.test_client().get("/_dash-layout").get_data(as_text=True)
 
     assert 0 < right < 816
-    assert f"{right} of 816 answers are right" in layout
+    assert f"The model is right in {right} of 816 answers" in layout
+
+
+def test_overview_counts_each_kind_of_error(app: Dash, recording: RecordingRepository) -> None:
+    outcomes = judge_all(
+        (
+            (Question(answer.contract_id, answer.clause_type), answer.passage)
+            for answer in recording.list_answers()
+        ),
+        recording.list_labels(),
+    )
+    counts = tally(outcomes.values()).counts
+    layout = app.server.test_client().get("/_dash-layout").get_data(as_text=True)
+
+    shown = re.findall(r'"children":(\d+)\},"type":"Strong"[^}]*\}," ([^"]+)"', layout)
+
+    assert {text: int(number) for number, text in shown} == {
+        "right": counts[Outcome.RIGHT_PASSAGE] + counts[Outcome.RIGHT_NO_CLAUSE],
+        "found a clause that is not there": counts[Outcome.FALSE_FIND],
+        "marked the wrong passage": counts[Outcome.WRONG_PASSAGE],
+        "missed a clause": counts[Outcome.MISSED_CLAUSE],
+    }
+
+
+def test_mode_is_set_once_and_before_anything_is_drawn(app: Dash) -> None:
+    client = app.server.test_client()
+    page = client.get("/").get_data(as_text=True)
+    head, _, body = page.partition("</head>")
+
+    assert head.count("mode.js") == 1
+    assert "mode.js" not in body
+    files = re.findall(r'(?:href|src)="(/assets/[^"?]+)', page)
+    assert len(files) == len(set(files)) == 6
+    for file in files:
+        with client.get(file) as response:
+            assert response.status_code == 200
 
 
 def test_selecting_an_answer_shows_its_passage_in_the_contract(

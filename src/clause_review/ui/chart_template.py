@@ -11,39 +11,52 @@ import plotly.graph_objects as go
 
 from clause_review.ui.wording import FOUND, NOT_FOUND, UNCERTAIN
 
-# The same values as in assets/style.css. A test compares them.
-FONT = "system-ui, sans-serif"
-INK = "#1d2433"
-INK_SOFT = "#4a5468"
-PAPER = "#ffffff"
+# The same font and the same colours as in assets/style.css. A test compares them.
+FONT = '"Instrument Sans", system-ui, sans-serif'
+LIGHT = {
+    "ink": "#14171f",
+    "ink-soft": "#525a6b",
+    "panel": "#ffffff",
+    "line": "#d9dde6",
+    "found": "#2f55d4",
+    "not-found": "#b8480b",
+    "reference": "#8b93a5",
+}
+DARK = {
+    "ink": "#e9ebf1",
+    "ink-soft": "#a7aebd",
+    "panel": "#1e222b",
+    "line": "#353b48",
+    "found": "#6a8af5",
+    "not-found": "#dc7430",
+    "reference": "#6d768a",
+}
+# Charts are made in the light colours, and the browser replaces them in the dark mode.
+IN_DARK_MODE = {LIGHT[name]: DARK[name] for name in LIGHT}
 
 INVISIBLE = "rgba(0, 0, 0, 0)"
-_GRID = "#e3e7ee"
-
-_BLUE = "#1f5fbf"
-_ORANGE = "#b45309"
 
 # By meaning. The symbols and patterns differ too, so nobody has to rely on the colour. Less opacity
-# would show better where dots overlap, but then the contrast on paper is too low.
+# would show better where dots overlap, but then the contrast on the panel is too low.
 DOTS: dict[str, dict[str, Any]] = {
-    FOUND: {"color": _BLUE, "symbol": "circle", "size": 6, "opacity": 0.8},
-    NOT_FOUND: {"color": _ORANGE, "symbol": "diamond", "size": 6, "opacity": 0.8},
+    FOUND: {"color": LIGHT["found"], "symbol": "circle", "size": 7, "opacity": 0.8},
+    NOT_FOUND: {"color": LIGHT["not-found"], "symbol": "diamond", "size": 7, "opacity": 0.8},
 }
 BARS: dict[str, dict[str, Any]] = {
-    NOT_FOUND: {"color": _ORANGE},
+    NOT_FOUND: {"color": LIGHT["not-found"]},
     UNCERTAIN: {
-        "color": INK_SOFT,
+        "color": LIGHT["ink-soft"],
         "pattern": {
             "shape": "/",
             "fillmode": "overlay",
-            "fgcolor": PAPER,
+            "fgcolor": LIGHT["panel"],
             "size": 6,
             "solidity": 0.25,
         },
     },
 }
 # Behind other marks, to compare them with.
-REFERENCE: dict[str, Any] = {"color": "#8590a3"}
+REFERENCE: dict[str, Any] = {"color": LIGHT["reference"]}
 
 
 def hollow(dot: dict[str, Any]) -> dict[str, Any]:
@@ -51,18 +64,19 @@ def hollow(dot: dict[str, Any]) -> dict[str, Any]:
     return {**dot, "symbol": f"{dot['symbol']}-open"}
 
 
-FEW_ANSWERS = hollow({"color": INK_SOFT, "symbol": "circle", "size": 6})
+FEW_ANSWERS = hollow({"color": LIGHT["ink-soft"], "symbol": "circle", "size": 7})
 
 TEMPLATE = go.layout.Template(
     layout={
-        "font": {"family": FONT, "color": INK},
-        "paper_bgcolor": PAPER,
-        "plot_bgcolor": PAPER,
+        "font": {"family": FONT, "color": LIGHT["ink"], "size": 13},
+        "paper_bgcolor": LIGHT["panel"],
+        "plot_bgcolor": LIGHT["panel"],
+        "barcornerradius": 3,
         # The label does not take over the font from above.
         "hoverlabel": {
-            "bgcolor": PAPER,
-            "bordercolor": INK,
-            "font": {"family": FONT, "color": INK},
+            "bgcolor": LIGHT["panel"],
+            "bordercolor": LIGHT["ink"],
+            "font": {"family": FONT, "color": LIGHT["ink"], "size": 13},
         },
         "margin": {"l": 8, "r": 8, "t": 8, "b": 8},
         # Dragging and zooming would catch the finger of someone who scrolls the page.
@@ -76,14 +90,14 @@ TEMPLATE = go.layout.Template(
             "itemdoubleclick": False,
         },
         "xaxis": {
-            "gridcolor": _GRID,
+            "gridcolor": LIGHT["line"],
             "zeroline": False,
             "fixedrange": True,
             "automargin": True,
             "title": {"standoff": 15},
         },
         "yaxis": {
-            "gridcolor": _GRID,
+            "gridcolor": LIGHT["line"],
             "zeroline": False,
             "fixedrange": True,
             "automargin": True,
@@ -92,6 +106,18 @@ TEMPLATE = go.layout.Template(
         },
     }
 )
+
+
+# Before the browser knows the mode. Plotly would draw white paper with axes without it.
+EMPTY_CHART: dict[str, Any] = {
+    "data": [],
+    "layout": {
+        "paper_bgcolor": INVISIBLE,
+        "plot_bgcolor": INVISIBLE,
+        "xaxis": {"visible": False},
+        "yaxis": {"visible": False},
+    },
+}
 
 
 def new_chart(traces: Sequence[Any]) -> go.Figure:

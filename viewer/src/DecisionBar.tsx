@@ -22,9 +22,9 @@ type Props = {
 /** A message about one answer. It is out of date once another one is shown or a decision changes. */
 type AnswerMessage = Message & { answerId: string | null; decisions: Decisions };
 
-const BUTTONS: { action: Action; name: string }[] = [
-  { action: "accept", name: "Accept" },
-  { action: "reject", name: "Reject" },
+const BUTTONS: { action: Action; name: string; decision?: Decision }[] = [
+  { action: "accept", name: "Accept", decision: "accepted" },
+  { action: "reject", name: "Reject", decision: "rejected" },
   { action: "next", name: "Next" },
 ];
 
@@ -116,8 +116,14 @@ export function DecisionBar({ id, answerId = null, listId, panelId }: Props) {
           )}
         </p>
         <div className="decision-buttons">
-          {BUTTONS.map(({ action, name }) => (
-            <button key={action} type="button" onClick={() => run(action)}>
+          {BUTTONS.map(({ action, name, decision: taken }) => (
+            <button
+              key={action}
+              type="button"
+              className={taken}
+              aria-pressed={taken && taken === decision}
+              onClick={() => run(action)}
+            >
               {name} <kbd>{KEYS[action].toUpperCase()}</kbd>
             </button>
           ))}
@@ -125,9 +131,8 @@ export function DecisionBar({ id, answerId = null, listId, panelId }: Props) {
       </div>
       <StatusMessage message={isCurrent ? message : null} />
       <p className="decision-help">
-        Keys: <kbd>A</kbd> accepts, <kbd>R</kbd> rejects, <kbd>N</kbd> goes to the next answer
-        without a decision. They work while the focus is in the list or in this panel. The same
-        decision again removes it. In the list, the arrow keys move and <kbd>Space</kbd> opens an
+        The keys work in the list and in this panel. The same decision again removes it, and Next
+        skips decided answers. In the list, the arrow keys move and <kbd>Space</kbd> opens an
         answer.
       </p>
     </div>

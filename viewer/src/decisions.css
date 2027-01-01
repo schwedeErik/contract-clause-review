@@ -1,13 +1,15 @@
+/* The page can set the colours. Without that, the components are light. */
+
 .decision {
   font-weight: 600;
 }
 
 .decision.accepted {
-  color: #1b6b3a;
+  color: var(--good, #17693a);
 }
 
 .decision.rejected {
-  color: #a3261c;
+  color: var(--bad, #b3261e);
 }
 
 .decision-bar,
@@ -38,38 +40,73 @@
 .decision-bar button,
 .decision-progress button {
   min-height: 2.75rem;
-  padding: 0 0.9rem;
-  border: 1px solid #5b6579;
-  border-radius: 0.3rem;
-  background: #ffffff;
-  color: #1d2433;
+  padding: 0 1rem;
+  border: 1px solid var(--control, #7d8596);
+  border-radius: 0.5rem;
+  background: var(--panel, #ffffff);
+  color: var(--ink, #14171f);
   font: inherit;
+  font-weight: 500;
   cursor: pointer;
+}
+
+/* Less prominent, because it is rarely needed and cannot be undone. */
+.decision-progress button {
+  margin-inline: -0.5rem;
+  padding: 0 0.5rem;
+  border-color: transparent;
+  color: var(--link, #2547c8);
 }
 
 .decision-bar button:hover,
 .decision-progress button:hover {
-  background: #e6eefb;
+  background: var(--raised, #f4f6f9);
+}
+
+.decision-bar button[aria-pressed="true"] {
+  border-color: transparent;
+  color: var(--panel, #ffffff);
+}
+
+.decision-bar button.accepted[aria-pressed="true"] {
+  background: var(--good, #17693a);
+}
+
+.decision-bar button.rejected[aria-pressed="true"] {
+  background: var(--bad, #b3261e);
 }
 
 .decision-bar button:focus-visible,
 .decision-progress button:focus-visible {
-  outline: 3px solid #1f5fbf;
+  outline: 3px solid var(--link, #2547c8);
   outline-offset: 2px;
 }
 
 .decision-bar kbd {
-  padding: 0 0.3rem;
-  border: 1px solid #b6bdca;
-  border-radius: 0.2rem;
-  background: #f3f5f8;
-  font-size: 0.85em;
+  margin-left: 0.25rem;
+  padding: 0.05rem 0.35rem;
+  border: 1px solid;
+  border-radius: 0.25rem;
+  font: inherit;
+  font-size: 0.8em;
 }
 
 .decision-help,
 .decision-progress > p {
-  color: #4a5468;
-  font-size: 0.9rem;
+  color: var(--ink-soft, #525a6b);
+  font-size: 0.875rem;
+}
+
+.decision-help kbd {
+  margin-left: 0;
+}
+
+/* A phone or tablet without a keyboard has no use for the keys. */
+@media (hover: none) {
+  .decision-help,
+  .decision-bar kbd {
+    display: none;
+  }
 }
 
 /* Keeps its height, so the contract does not jump when a message comes. */

@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from threading import Thread
+from typing import Literal
 
 import pytest
 from axe_playwright_python.sync_playwright import Axe
@@ -11,6 +12,8 @@ from werkzeug.serving import make_server
 from clause_review.data.parquet_repository import ParquetRepository
 from clause_review.domain.answers import Answer
 from clause_review.ui.app import create_app
+from clause_review.ui.chart_template import DARK, LIGHT
+from tests.page_colours import page_colours
 
 
 @pytest.fixture(scope="module")
@@ -32,16 +35,19 @@ def browser() -> Iterator[Browser]:
         browser.close()
 
 
-def open_overview(browser: Browser, url: str, width: int = 1280) -> Page:
-    page = browser.new_page(viewport={"width": width, "height": 800})
+type Mode = Literal["light", "dark"]
+
+
+def open_overview(browser: Browser, url: str, width: int = 1280, mode: Mode = "light") -> Page:
+    page = browser.new_page(viewport={"width": width, "height": 800}, color_scheme=mode)
     page.goto(url)
     expect(page.locator("#attention-chart .bars").first).to_be_visible()
     expect(page.locator("#confidence-chart .points").first).to_be_visible()
     return page
 
 
-def open_review(browser: Browser, url: str, width: int = 1280) -> Page:
-    page = browser.new_page(viewport={"width": width, "height": 800})
+def open_review(browser: Browser, url: str, width: int = 1280, mode: Mode = "light") -> Page:
+    page = browser.new_page(viewport={"width": width, "height": 800}, color_scheme=mode)
     page.goto(f"{url}/review")
     expect(page.get_by_role("gridcell").first).to_be_visible()
     return page
@@ -60,7 +66,7 @@ def test_a_click_on_a_bar_shows_its_answers(
 ) -> None:
     page = open_overview(browser, url)
     # The second group of bars is "Uncertain", and the chart and the table have the same order.
-    clause_type = page.locator("tbody th").first.inner_text()
+    clause_type = page.locator("tbody th").first.text_content() or ""
     bar = page.locator("#attention-chart .trace.bars").nth(1).locator(".point path").first
     shown = f"{count(answers, clause_type, uncertain=True)} of 816 answers"
 
@@ -83,6 +89,8 @@ def test_keyboard_sets_a_filter_from_the_overview_and_clears_it(
     page = open_overview(browser, url)
     row = page.get_by_role("row").filter(has_text="Governing Law")
 
+    page.get_by_text("Show as a table").first.focus()
+    page.keyboard.press("Enter")
     row.get_by_role("link").first.focus()
     page.keyboard.press("Enter")
 
@@ -149,14 +157,77 @@ def test_small_screen_has_no_sideways_scrolling_and_says_when_no_clause_was_foun
     assert page.evaluate("document.documentElement.scrollWidth") == 375
 
 
+def test_wide_screen_shows_the_list_and_the_contract_side_by_side_to_the_bottom(
+    browser: Browser, url: str
+) -> None:
+    page = open_review(browser, url)
+    page.get_by_role("gridcell").first.click()
+    expect(page.locator("mark, .contract-viewer-message").first).to_be_visible()
+
+    answers, passage = (page.locator(name).bounding_box() for name in (".answers", ".passage"))
+
+    assert answers is not None
+    assert passage is not None
+    assert answers["x"] + answers["width"] < passage["x"]
+    assert (answers["y"], answers["height"]) == (passage["y"], passage["height"])
+    assert 760 < passage["y"] + passage["height"] <= 800
+
+
+def test_page_starts_in_the_mode_of_the_system_and_follows_it(browser: Browser, url: str) -> None:
+    page = open_overview(browser, url, mode="dark")
+    bar = page.locator("#attention-chart .bars path").first
+    switch = page.get_by_role("switch", name="Dark mode")
+    expect(switch).to_be_checked()
+    expect(page.locator("body")).to_have_css("background-color", rgb(page_colours("dark")["page"]))
+    expect(bar).to_have_css("fill", rgb(DARK["not-found"]))
+
+    page.emulate_media(color_scheme="light")
+
+    expect(switch).not_to_be_checked()
+    expect(page.locator("body")).to_have_css("background-color", rgb(page_colours("light")["page"]))
+    expect(bar).to_have_css("fill", rgb(LIGHT["not-found"]))
+
+
+def test_chosen_mode_stays_after_a_reload_and_is_there_before_the_page_is_drawn(
+    browser: Browser, url: str
+) -> None:
+    page = open_review(browser, url)
+    page.add_init_script(
+        "new MutationObserver(() => { if (document.body) "
+        "window.firstMode ??= document.documentElement.dataset.mode ?? 'none'; })"
+        ".observe(document, {childList: true, subtree: true})"
+    )
+    switch = page.get_by_role("switch", name="Dark mode")
+    switch.focus()
+    page.keyboard.press("Space")
+    expect(switch).to_be_checked()
+
+    page.reload()
+
+    expect(switch).to_be_checked()
+    assert page.evaluate("window.firstMode") == "dark"
+    # The choice counts more than the system.
+    page.emulate_media(color_scheme="dark")
+    page.emulate_media(color_scheme="light")
+    expect(switch).to_be_checked()
+
+
+def rgb(colour: str) -> str:
+    """Return a colour as the browser writes it."""
+    return f"rgb({', '.join(str(channel) for channel in bytes.fromhex(colour[1:]))})"
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
 @pytest.mark.parametrize("width", [1280, 375])
 def test_pages_pass_an_automated_accessibility_check(
-    browser: Browser, url: str, width: int
+    browser: Browser, url: str, width: int, mode: Mode
 ) -> None:
-    overview = open_overview(browser, url, width)
+    overview = open_overview(browser, url, width, mode)
+    for table in overview.get_by_text("Show as a table").all():
+        table.click()
     assert accessibility_problems(overview) == []
 
-    review = open_review(browser, url, width)
+    review = open_review(browser, url, width, mode)
     review.get_by_role("gridcell").first.click()
     expect(review.locator("mark, .contract-viewer-message").first).to_be_visible()
     review.get_by_role("button", name="Accept").click()
@@ -353,6 +424,8 @@ def test_page_works_without_usable_storage_and_says_so(
     page.keyboard.press("a")
 
     expect(page.get_by_text("1 of 816 decided")).to_be_visible()
+    page.get_by_role("switch", name="Dark mode").click()
+    expect(page.locator("html")).to_have_attribute("data-mode", "dark")
 
 
 def expect_shown(page: Page, answer: Answer) -> None:

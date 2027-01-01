@@ -1,6 +1,7 @@
 import pytest
 
 from clause_review.ui.contrast import blend, contrast_ratio
+from tests.page_colours import page_colours
 
 
 @pytest.mark.parametrize(
@@ -32,3 +33,27 @@ def test_blending_shows_the_background_through_a_transparent_colour() -> None:
 def test_other_ways_to_write_a_colour_are_refused(colour: str) -> None:
     with pytest.raises(ValueError, match="is not written as #rrggbb"):
         contrast_ratio(colour, "#ffffff")
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+@pytest.mark.parametrize(
+    ("front", "backgrounds", "least"),
+    [
+        ("ink", ["page", "panel", "raised", "selected"], 4.5),
+        ("ink-soft", ["page", "panel", "raised", "selected"], 4.5),
+        ("link", ["page", "panel", "raised"], 4.5),
+        ("good", ["panel", "selected"], 4.5),
+        ("bad", ["panel", "selected"], 4.5),
+        ("on-mark", ["mark"], 4.5),
+        # The frames of fields and buttons, and the focus.
+        ("control", ["panel"], 3),
+        ("link", ["page", "panel", "selected"], 3),
+    ],
+)
+def test_colours_of_the_page_can_be_told_apart_in_both_modes(
+    mode: str, front: str, backgrounds: list[str], least: float
+) -> None:
+    colours = page_colours(mode)
+
+    for background in backgrounds:
+        assert contrast_ratio(colours[front], colours[background]) >= least, background
