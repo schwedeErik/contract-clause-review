@@ -1,10 +1,12 @@
 # The tables in Databricks
 
-`make databricks` loads the Parquet files in `data/` into three tables. This page explains the
-setup in Databricks Free Edition, the tables, and why they are loaded this way.
+`make databricks` loads the Parquet files in `data/` into three tables, and the app can read the
+contracts from them. This page explains the setup in Databricks Free Edition, the tables, and why
+they are loaded this way.
 
-Loading was tried in a Free Edition workspace on 31 December 2026. The token for reading only was
-not: what it allows comes from the Databricks documentation.
+Loading and reading were tried in a Free Edition workspace on 31 December 2026, both with the token
+for loading. **The token for reading only is untested:** what it allows comes from the Databricks
+documentation.
 
 ## Setup
 
@@ -19,6 +21,8 @@ not: what it allows comes from the Databricks documentation.
 6. Run `make check-databricks`. It loads invented data into a schema of its own, checks it and
    removes that schema.
 7. Run `make databricks`.
+8. Run `make compare-databricks`. It compares the tables with the files and changes nothing.
+9. Run `make run`. The page says where the contracts are read from.
 
 If the settings are in another file, add its path: `make databricks ENV_FILE=path/to/file`.
 
@@ -29,11 +33,11 @@ Click **Generate new token**. Free Edition allows these tokens.
 
 | | For loading | For reading only |
 |---|---|---|
-| Used by | `make databricks`, `make check-databricks` | the app, once it reads from Databricks |
+| Used by | `make databricks`, `make check-databricks` | the app, `make compare-databricks` |
 | Scope type | **Other APIs** | **BI Tools** |
 | Scope | `sql` with **Full access** | `sql:restricted-query`, which this type adds by itself |
 | Allows | every SQL statement, also changes to warehouses | only queries; `INSERT`, `CREATE` and `DROP` fail |
-| Lifetime | 1 day, and a new one for the next load | as short as the app allows |
+| Lifetime | 1 day, and a new one for the next load | 90 days, or as long as the app should use it |
 
 - `sql` comes with **Restricted query** selected, which cannot load. Change it to **Full access**.
 - If the page offers **Auto-scope tokens**, turn it off. Such a token can do everything at first.
@@ -42,6 +46,23 @@ Click **Generate new token**. Free Edition allows these tokens.
   `USE CATALOG` and `CREATE SCHEMA`, and **Can use** on the warehouse. The schema and what is in it
   then belong to that user.
 - A token without a lifetime expires after 14 days, and one that is not used for 90 days is revoked.
+- After a token has expired, the app reads the files and logs the reason.
+
+### The token for the app
+
+Nobody has tried these steps yet.
+
+1. Generate a second token with the scope type **BI Tools**, as in the table. The app only sends
+   `SELECT` statements, and it may ask to cancel one that takes longer than a minute.
+2. Put it into a file of its own, for example `.env.reading`, with the same other four settings. Git
+   ignores only `.env`, so keep this file outside the repository.
+3. Run `make compare-databricks ENV_FILE=path/to/.env.reading`. It uses the same code as the app, so
+   if it passes, the token is enough.
+4. Run `make databricks ENV_FILE=path/to/.env.reading`. It has to fail, because the token must not
+   be able to change the tables.
+5. Give the app the five `DATABRICKS_` variables. On Render they belong under **Environment** of the
+   service, not into `render.yaml`. The page should then say after about a minute that contracts are
+   read from Databricks. If not, the log has the reason.
 
 Sources: [personal access tokens](https://docs.databricks.com/aws/en/dev-tools/auth/pat),
 [scope modifiers](https://docs.databricks.com/aws/en/dev-tools/auth/scope-modifiers),
@@ -103,10 +124,20 @@ next to them. It needs tables with
 [catalog commits](https://docs.databricks.com/aws/en/tables/features/catalog-commits), which the
 command turns on when it creates them.
 
+## How the app reads
+
+The app reads the contracts with SQL over one connection. It uses the tables only while they hold the
+same answers and contracts as the files, and the files whenever Databricks is slow or fails.
+[Decision 4](decisions/0004-databricks-with-a-copy.md) explains when it switches and how long it
+waits. It never reads `labels`.
+
+After a load with new data, deploy the same files. Until then the app reads the files it has, and its
+log says that Databricks holds other data.
+
 ## Limits
 
 - Free Edition has a daily quota. After it is used up, nothing runs until the next day. A load that
-  is cut off this way changes nothing and can be repeated.
+  is cut off this way changes nothing and can be repeated. The app then reads the files.
 - An existing table keeps its columns and explanations. After a change to them in
   `databricks_tables.py`, drop the table and load again.
 - Free Edition is for non-commercial use, and Databricks may delete accounts that are not used for a

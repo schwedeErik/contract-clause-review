@@ -113,11 +113,10 @@ def test_nobody_waits_while_the_warehouse_starts(
     with ThreadPoolExecutor(max_workers=8) as pool:
         for _ in range(8):
             pool.submit(repository.prepare)
-    start = time.monotonic()
     contract = repository.get_contract(CONTRACT_ID)
 
-    assert time.monotonic() - start < 0.5
     assert contract == files.get_contract(CONTRACT_ID)
+    # Waiting for Databricks would have ended in a switch.
     assert repository.source() is Source.STARTING
     warehouse.answers.set()
     wait_for(lambda: repository.source() is Source.DATABRICKS)

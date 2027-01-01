@@ -5,6 +5,9 @@
 
 import os
 import time
+from collections.abc import Callable
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from statistics import median
 
@@ -33,22 +36,31 @@ def test_real_tables_hold_what_the_files_hold_and_answer_in_time() -> None:
     assert SETTINGS is not None
     files, tables = ParquetRepository(DATA_FOLDER), DatabricksRepository(SETTINGS)
 
-    start = time.monotonic()
-    answers = tables.list_answers()
-    first = time.monotonic() - start
+    _, loading = timed(lambda: import_module("databricks.sql.client"))
+    answers, connecting = timed(tables.list_answers)
     digests = tables.contract_digests()
-
     assert answers == files.list_answers()
     assert digests == files.contract_digests()
 
-    seconds = []
+    from_tables, from_files = [], []
     for contract_id in digests:
-        start = time.monotonic()
-        contract = tables.get_contract(contract_id)
-        seconds.append(time.monotonic() - start)
-        assert contract == files.get_contract(contract_id)
+        contract, seconds = timed(partial(tables.get_contract, contract_id))
+        from_tables.append(seconds)
+        same_contract, seconds = timed(partial(files.get_contract, contract_id))
+        from_files.append(seconds)
+        assert contract == same_contract
 
     print(f"{len(answers)} answers and {len(digests)} contracts are the same in both sources.")
-    print(f"Connecting and the first query: {first:.1f} s")
-    print(f"One contract: median {median(seconds):.2f} s, slowest {max(seconds):.2f} s")
-    assert median(seconds) < PATIENCE_SECONDS
+    print(f"Loading the connector: {loading:.1f} s")
+    print(f"Connecting and the first query: {connecting:.1f} s")
+    for source, times in (("Databricks", from_tables), ("the files", from_files)):
+        print(
+            f"One contract from {source}: median {median(times):.2f} s, slowest {max(times):.2f} s"
+        )
+    assert median(from_tables) < PATIENCE_SECONDS
+
+
+def timed[T](call: Callable[[], T]) -> tuple[T, float]:
+    """Return the result and the seconds it took."""
+    start = time.monotonic()
+    return call(), time.monotonic() - start
