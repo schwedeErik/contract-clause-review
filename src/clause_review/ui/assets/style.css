@@ -4,7 +4,6 @@
   --paper: #ffffff;
   --background: #f3f5f8;
   --line: #d5dae3;
-  --mark: #ffe08a;
   --notice: #e6eefb;
 }
 
@@ -57,17 +56,6 @@ main {
   border: 1px solid var(--line);
   border-radius: 0.4rem;
   background: var(--paper);
-}
-
-.contract-text {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-mark {
-  padding: 0.1rem 0;
-  background: var(--mark);
-  color: inherit;
 }
 
 @media (max-width: 50rem) {

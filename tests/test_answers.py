@@ -1,31 +1,19 @@
 import pytest
 
-from clause_review.domain.answers import Answer, MarkedText, Passage, mark_passage
+from clause_review.domain.answers import Answer, Passage, check_passage
 
 TEXT = "Term: ends on 1 May. Law: Ireland."
 
 
-def test_mark_passage_cuts_the_text_around_the_passage() -> None:
-    marked = mark_passage(TEXT, Passage(text="1 May", start=14, end=19))
-
-    assert marked == MarkedText(before="Term: ends on ", marked="1 May", after=". Law: Ireland.")
-
-
-@pytest.mark.parametrize(
-    ("passage", "before", "after"),
-    [
-        (Passage(text="Term", start=0, end=4), "", TEXT[4:]),
-        (Passage(text="Ireland.", start=26, end=34), TEXT[:26], ""),
-    ],
-)
-def test_mark_passage_at_the_edges(passage: Passage, before: str, after: str) -> None:
-    assert mark_passage(TEXT, passage) == MarkedText(before, passage.text, after)
+@pytest.mark.parametrize(("text", "start"), [("Term", 0), ("1 May", 14), ("Ireland.", 26)])
+def test_passage_at_its_position_is_accepted(text: str, start: int) -> None:
+    check_passage(TEXT, Passage(text=text, start=start, end=start + len(text)))
 
 
 @pytest.mark.parametrize("start", [15, 1000])
-def test_mark_passage_refuses_a_position_with_other_text(start: int) -> None:
+def test_position_with_other_text_is_refused(start: int) -> None:
     with pytest.raises(ValueError, match="is not the passage's text"):
-        mark_passage(TEXT, Passage(text="1 May", start=start, end=start + 5))
+        check_passage(TEXT, Passage(text="1 May", start=start, end=start + 5))
 
 
 @pytest.mark.parametrize(("text", "start", "end"), [("", 3, 3), ("May", -1, 2), ("May", 0, 4)])

@@ -1,0 +1,31 @@
+{
+  "name": "contract-viewer",
+  "private": true,
+  "description": "Dash component that shows a contract and marks a passage in it.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "fix": "biome check --write",
+    "lint": "biome ci --error-on-warnings",
+    "types": "tsc",
+    "test": "vitest run --coverage",
+    "build": "vite build && uv run dash-generate-components src/ContractViewer.tsx contract_viewer"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "18.3.33",
+    "@vitest/coverage-v8": "5.1.2",
+    "jsdom": "29.1.1",
+    "react": "18.3.1",
+    "react-docgen": "8.0.5",
+    "react-dom": "18.3.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,7 +1,6 @@
 import pytest
 
 from clause_review.data.sample import SampleRepository
-from clause_review.domain.answers import mark_passage
 
 
 def test_every_sample_passage_is_in_its_contract() -> None:
@@ -12,7 +11,7 @@ def test_every_sample_passage_is_in_its_contract() -> None:
     text = repository.get_contract(answers[0].contract_id).text
 
     assert len(found) == 3
-    assert [mark_passage(text, passage).marked for passage in found] == [p.text for p in found]
+    assert [text[passage.start : passage.end] for passage in found] == [p.text for p in found]
 
 
 def test_sample_shows_an_answer_without_a_clause() -> None:
