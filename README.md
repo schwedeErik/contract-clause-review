@@ -47,6 +47,17 @@ comes from the authors of [CUAD](https://github.com/TheAtticusProject/cuad).
 The command reads `data/answers.parquet` and `data/labels.parquet`. The answers are not in the
 repository yet, so there are no results to show.
 
+## Databricks
+
+```bash
+make databricks   # load contracts, answers and labels into three tables
+```
+
+The command replaces the tables in one transaction: all rows or none. It needs a workspace and a
+token. [docs/databricks.md](docs/databricks.md) has the setup for the Free Edition, the meaning of
+each column and the reasons for this way of loading. The app does not read these tables yet, and
+the command needs `data/answers.parquet`, which is not in the repository yet.
+
 ## Run the Docker image
 
 With Docker you need neither uv nor Python:
@@ -67,7 +78,7 @@ The free plan stops the app after 15 minutes without visitors, so the first visi
 minute.
 
 The plan has 512 MB of memory and a tenth of a processor. With these limits, the app used
-63 MB at its highest, while the page loaded and every answer was selected once. `make image`
+76 MB at its highest, while the page loaded and every answer was selected once. `make image`
 repeats this measurement.
 
 ## Development
@@ -75,6 +86,7 @@ repeats this measurement.
 ```bash
 make check   # format, lint, types, tests and build
 make image   # build the Docker image and check it with the limits of the free host
+make check-databricks   # test the loading against a real workspace, needs the settings
 make fix     # format the code and repair what the linter can repair
 ```
 
