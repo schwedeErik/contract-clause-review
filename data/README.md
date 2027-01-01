@@ -31,6 +31,19 @@ The test set has 102 contracts. `make data` prints these numbers:
 Notice Period To Terminate Renewal is in only 16 contracts. One contract more or less changes a
 share of them by about six percentage points, so results for this type are only a rough hint.
 
+## Names of the contracts
+
+`title` is the title from CUAD. Most titles are names of files, such as
+`HERTZGLOBALHOLDINGS,INC_07_07_2016-EX-10.4-INTELLECTUAL PROPERTY AGREEMENT`. The page shows a name
+instead: "Hertz Global Holdings: Intellectual Property Agreement".
+
+The names are written by hand in
+[contract_names.csv](../src/clause_review/data/contract_names.csv), because no rule can find the
+words in `HERTZGLOBALHOLDINGS`. They say who published the contract and what it is, and leave out
+the legal form, the date and the number of the exhibit. Where one company has two contracts of the
+same kind, a number from the title stays. `tests/test_contract_names.py` compares each name with its
+title and text.
+
 ## Source and licence
 
 The contracts and labels come from the
@@ -41,7 +54,7 @@ The Atticus Project, published under [CC BY 4.0](https://creativecommons.org/lic
 > Legal Contract Review. 2021. <https://arxiv.org/abs/2103.06268>
 
 Changes: only the test set and eight of the 41 clause types are kept, contracts have a short id,
-and the format is Parquet instead of JSON. Contract texts and labels are unchanged.
+and the format is Parquet instead of JSON. Contract texts, titles and labels are unchanged.
 
 The answers come from `roberta-base`, a model that the same authors trained on the other CUAD
 contracts and published under the same licence:

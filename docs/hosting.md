@@ -27,7 +27,7 @@ limits, loads the page and opens every contract once. The highest values of thre
 | | |
 |---|---:|
 | Highest memory use | 111 MB |
-| List of all answers | 486 kB |
+| List of all answers | 461 kB |
 | Opening a contract, median | 27 kB in 0.3 s |
 | Opening the longest contract | 307 kB |
 | Next answer in the same contract | 4 kB |

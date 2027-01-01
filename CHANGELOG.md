@@ -7,6 +7,8 @@
   marked, also where the two overlap. Buttons go to each passage.
 - **All errors are a click away.** The numbers of right and wrong answers on the overview link to the
   list, and the list has a filter for each kind of error.
+- **Readable contract names,** such as "Hertz Global Holdings: Intellectual Property Agreement",
+  instead of the names of files.
 - **Filters that can be read on a phone.** Each one has a line of its own there.
 
 ## 1.2.0 (2027-01-01)

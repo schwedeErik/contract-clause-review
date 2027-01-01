@@ -1,12 +1,14 @@
 """Builds the Dash app and connects the page to the data."""
 
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from dash import ClientsideFunction, Dash, Input, Output, State, ctx, no_update
 from dash.exceptions import PreventUpdate
 
+from clause_review.data.contract_names import contract_names
 from clause_review.data.repository import PageRepository, RepositoryError, Source
 from clause_review.domain.scoring import judge_all, passages_by_question, question_of
 from clause_review.ui.answer_list import (
@@ -64,7 +66,13 @@ def create_app(repository: PageRepository) -> Dash:
     # Dash puts its scripts in a footer. For screen readers, the page would have two of them.
     app.index_string = re.sub(r"<(/?)footer>", r"<\1div>", app.index_string)
     follow_mode(app, CHART_IDS)
-    answers = {answer.answer_id: answer for answer in repository.list_answers()}
+    names = contract_names()
+    answers = {
+        answer.answer_id: replace(
+            answer, contract_title=names.get(answer.contract_title, answer.contract_title)
+        )
+        for answer in repository.list_answers()
+    }
     labels = repository.list_labels()
     outcomes = judge_all(
         ((question_of(answer), answer.passage) for answer in answers.values()), labels
