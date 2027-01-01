@@ -1,5 +1,6 @@
 """Sends the same requests as the browser, without starting one."""
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -7,8 +8,9 @@ from dash import Dash
 
 from clause_review.data.sample import SampleRepository
 from clause_review.domain.answers import Answer
-from clause_review.ui.app import create_app
+from clause_review.ui.app import HEALTH_PATH, create_app
 from clause_review.ui.layout import ANSWER_LIST_ID, PASSAGE_ID, answer_row
+from clause_review.wsgi import server
 
 
 @pytest.fixture(scope="module")
@@ -59,3 +61,31 @@ def test_answer_without_a_clause_has_a_message(app: Dash, answers: dict[str, Ans
 
 def test_without_a_selection_the_page_asks_for_one(app: Dash) -> None:
     assert "Select an answer" in select(app, None)
+
+
+def test_health_path_answers_without_reading_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    repository = SampleRepository()
+    client = create_app(repository).server.test_client()
+
+    def fail(*_: object) -> None:
+        raise OSError("The data is gone.")
+
+    monkeypatch.setattr(repository, "list_answers", fail)
+    monkeypatch.setattr(repository, "get_contract", fail)
+    response = client.get(HEALTH_PATH)
+
+    assert response.status_code == 200
+    assert response.get_data(as_text=True) == "ok"
+
+
+def test_production_entry_point_serves_the_page() -> None:
+    response = server.test_client().get("/")
+
+    assert response.status_code == 200
+    assert "Contract clause review" in response.get_data(as_text=True)
+
+
+def test_render_checks_the_health_path() -> None:
+    blueprint = Path(__file__).parents[1] / "render.yaml"
+
+    assert f"healthCheckPath: {HEALTH_PATH}\n" in blueprint.read_text(encoding="utf-8")

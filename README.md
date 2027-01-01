@@ -35,18 +35,45 @@ comes from the authors of [CUAD](https://github.com/TheAtticusProject/cuad).
 The command reads `data/answers.parquet` and `data/labels.parquet`. Neither file is in the
 repository yet, so there are no results to show.
 
+## Run the Docker image
+
+With Docker you need neither uv nor Python:
+
+```bash
+docker build --tag clause-review .
+docker run --rm --publish 127.0.0.1:8050:8050 clause-review
+```
+
+[`.env.example`](.env.example) lists the settings.
+
+## Hosting
+
+[`render.yaml`](render.yaml) describes the app for the free plan of [Render](https://render.com).
+There is no public link yet.
+
+The free plan stops the app after 15 minutes without visitors, so the first visit can take about a
+minute.
+
+The plan has 512 MB of memory and a tenth of a processor. With these limits, the app used
+63 MB at its highest, while the page loaded and every answer was selected once. `make image`
+repeats this measurement.
+
 ## Development
 
 ```bash
-make check   # format, lint, types, tests and build, the same as GitHub Actions
+make check   # format, lint, types, tests and build
+make image   # build the Docker image and check it with the limits of the free host
 make fix     # format the code and repair what the linter can repair
 ```
+
+GitHub Actions runs `make check` and `make image` on every pull request.
 
 | Folder | Job |
 |---|---|
 | `src/clause_review/domain` | Contracts, answers and rules. Imports no framework. |
 | `src/clause_review/data` | Reads contracts, answers and expert labels. |
 | `src/clause_review/ui` | The Dash page. |
+| `scripts` | The check of the Docker image. |
 
 ## Licence
 

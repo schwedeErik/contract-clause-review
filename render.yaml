@@ -1,0 +1,12 @@
+# Describes the service for Render: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: contract-clause-review
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    # Deploy a commit only after GitHub Actions passed for it.
+    autoDeployTrigger: checksPass
