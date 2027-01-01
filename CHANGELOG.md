@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 (2027-01-01)
+
+- **Why an answer is wrong.** A switch above the contract compares the answer with the legal experts.
+  One sentence says if it is right and why, and the contract shows what the model and what the experts
+  marked, also where the two overlap. Buttons go to each passage.
+- **All errors are a click away.** The numbers of right and wrong answers on the overview link to the
+  list, and the list has a filter for each kind of error.
+- **Filters that can be read on a phone.** Each one has a line of its own there.
+
 ## 1.2.0 (2027-01-01)
 
 - **A review planner.** A point on a curve sets how many answers a person checks, the least confident

@@ -1,8 +1,8 @@
-/** What there is to show for a passage. A found one cuts the contract text into three parts. */
+/** What there is to show for a passage. A found one has its place in a JavaScript string. */
 export type Passage =
   | { kind: "none" }
   | { kind: "error"; message: string }
-  | { kind: "found"; before: string; marked: string; after: string };
+  | { kind: "found"; from: number; to: number };
 
 /**
  * Finds the passage at a position in a contract text.
@@ -25,14 +25,13 @@ export function findPassage(
   if (from === null || to === null || from >= to) {
     return { kind: "error", message: `Position ${start} to ${end} is not in this contract.` };
   }
-  const marked = text.slice(from, to);
-  if (quote != null && quote !== marked) {
+  if (quote != null && quote !== text.slice(from, to)) {
     return {
       kind: "error",
       message: `The contract has other text at position ${start} to ${end}.`,
     };
   }
-  return { kind: "found", before: text.slice(0, from), marked, after: text.slice(to) };
+  return { kind: "found", from, to };
 }
 
 /**

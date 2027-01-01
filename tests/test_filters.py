@@ -3,10 +3,12 @@ from itertools import product
 import pytest
 
 from clause_review.domain.answers import Answer
-from clause_review.ui.filters import Filters, Result, read_link, review_link
+from clause_review.domain.scoring import Outcome, Question, question_of
+from clause_review.ui.filters import Filters, Result, compared_result, read_link, review_link
 
 CLAUSE_TYPES = ["Governing Law", "Cap On Liability"]
 CONTRACT_IDS = ["cuad-test-001", "a & b"]
+ANSWER = Answer("1", "a & b", "Title", "Governing Law", 0.9, None)
 
 
 @pytest.mark.parametrize(
@@ -55,12 +57,34 @@ def test_an_unknown_value_does_not_disturb_the_other_filter() -> None:
     assert filters == Filters(clause_type="Governing Law")
 
 
-def test_result_filters_accept_the_right_answers(answers: dict[str, Answer]) -> None:
-    not_found = [a for a in answers.values() if Filters(result=Result.NOT_FOUND).accept(a)]
-    uncertain = [a for a in answers.values() if Filters(result=Result.UNCERTAIN).accept(a)]
+def test_result_filters_accept_the_right_answers(
+    answers: dict[str, Answer], outcomes: dict[Question, Outcome]
+) -> None:
+    def accepted(result: Result) -> list[Answer]:
+        filters = Filters(result=result)
+        return [a for a in answers.values() if filters.accept(a, outcomes[question_of(a)])]
 
-    assert not_found == [answer for answer in answers.values() if answer.passage is None]
-    assert uncertain == [answer for answer in answers.values() if answer.confidence < 0.5]
+    def with_outcome(*wanted: Outcome) -> list[Answer]:
+        return [answer for answer in answers.values() if outcomes[question_of(answer)] in wanted]
+
+    assert accepted(Result.NOT_FOUND) == [a for a in answers.values() if a.passage is None]
+    assert accepted(Result.UNCERTAIN) == [a for a in answers.values() if a.confidence < 0.5]
+    assert accepted(Result.FALSE_FIND) == with_outcome(Outcome.FALSE_FIND)
+    assert accepted(Result.WRONG_PASSAGE) == with_outcome(Outcome.WRONG_PASSAGE)
+    assert accepted(Result.MISSED_CLAUSE) == with_outcome(Outcome.MISSED_CLAUSE)
+    assert accepted(Result.RIGHT) == with_outcome(Outcome.RIGHT_PASSAGE, Outcome.RIGHT_NO_CLAUSE)
+    assert all(accepted(result) for result in Result)
+
+
+def test_each_answer_has_one_kind_in_the_comparison_with_the_experts() -> None:
+    compared = [result for result in Result if result.needs_experts]
+
+    assert {compared_result(outcome) for outcome in Outcome} == set(compared)
+    for outcome, result in product(Outcome, compared):
+        assert (compared_result(outcome) is Result.RIGHT) == outcome.is_right
+        assert Filters(result=result).accept(ANSWER, outcome) == (
+            compared_result(outcome) is result
+        )
 
 
 def test_the_limit_includes_the_answer_that_it_was_made_for(answers: dict[str, Answer]) -> None:
@@ -68,7 +92,7 @@ def test_the_limit_includes_the_answer_that_it_was_made_for(answers: dict[str, A
 
     for number in (1, 204, 816):
         filters = Filters(up_to=ordered[number - 1].confidence)
-        assert sum(filters.accept(answer) for answer in ordered) == number
+        assert sum(filters.accept(a, Outcome.FALSE_FIND) for a in ordered) == number
 
 
 def test_the_list_gets_the_same_filters() -> None:
@@ -79,6 +103,9 @@ def test_the_list_gets_the_same_filters() -> None:
         "clause_type": {"filterType": "text", "type": "equals", "filter": "Governing Law"},
         "contract_id": {"filterType": "text", "type": "equals", "filter": "c"},
         "answer": {"filterType": "text", "type": "equals", "filter": "No clause found"},
+    }
+    assert Filters(result=Result.WRONG_PASSAGE).grid_model() == {
+        "compared": {"filterType": "text", "type": "equals", "filter": "wrong-passage"}
     }
     below = {"filterType": "number", "type": "lessThan", "filter": 0.5}
     up_to = {"filterType": "number", "type": "lessThanOrEqual", "filter": 0.7}

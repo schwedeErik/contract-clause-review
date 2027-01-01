@@ -12,6 +12,7 @@ from clause_review.data.parquet import write_answers, write_contracts, write_lab
 from clause_review.data.parquet_repository import ParquetRepository
 from clause_review.domain.answers import Answer, Contract, Passage
 from clause_review.domain.labels import CLAUSE_TYPES, Label
+from clause_review.domain.scoring import Outcome, Question, judge_all, question_of
 from tests.fake_databricks import FakeWarehouse
 
 CONTRACTS = 102
@@ -41,6 +42,15 @@ def repository(data_folder: Path) -> ParquetRepository:
 @pytest.fixture(scope="session")
 def answers(repository: ParquetRepository) -> dict[str, Answer]:
     return {answer.answer_id: answer for answer in repository.list_answers()}
+
+
+@pytest.fixture(scope="session")
+def outcomes(repository: ParquetRepository, answers: dict[str, Answer]) -> dict[Question, Outcome]:
+    """Say of each answer whether it is right. Every kind of error occurs."""
+    return judge_all(
+        ((question_of(answer), answer.passage) for answer in answers.values()),
+        repository.list_labels(),
+    )
 
 
 @pytest.fixture
@@ -95,7 +105,7 @@ def write_answer_rows(tmp_path: Path) -> WriteAnswers:
 def write_invented_data(folder: Path) -> None:
     """Write contracts, answers and labels. The first contract is the longest.
 
-    The experts marked most clauses, so there are right answers, missed clauses and false finds.
+    The experts marked most clauses, and some other passages. So there are answers of every kind.
     """
     contracts = [_contract(number) for number in range(1, CONTRACTS + 1)]
     write_contracts(folder / "contracts.parquet", contracts)
@@ -110,12 +120,13 @@ def write_invented_data(folder: Path) -> None:
     write_labels(
         folder / "labels.parquet",
         [
-            Label(
-                contract.contract_id, clause_type, _clause(contract, contract_number, clause_type)
-            )
+            Label(contract.contract_id, clause_type, passage)
             for contract_number, contract in enumerate(contracts, start=1)
             for number, clause_type in enumerate(CLAUSE_TYPES)
             if (contract_number * 3 + number) % 5
+            for passage in _marked(
+                contract, _clause(contract, contract_number, clause_type), contract_number + number
+            )
         ],
     )
 
@@ -141,6 +152,24 @@ def _clause(contract: Contract, contract_number: int, clause_type: str) -> Passa
     quote = _sentence(contract_number, clause_type)
     start = contract.text.index(quote)
     return Passage(quote, start, start + len(quote))
+
+
+def _marked(contract: Contract, clause: Passage, number: int) -> list[Passage]:
+    """Return what the experts marked: usually the clause."""
+    match number % 9:
+        case 1:
+            return [_part(contract, clause.start - 41, clause.start - 1)]
+        case 2:
+            return [clause, _part(contract, 0, len("INVENTED CONTRACT"))]
+        case 3:
+            # The clause is less than half of it, so the answer is wrong although it is inside.
+            return [_part(contract, clause.start - 200, clause.end)]
+        case _:
+            return [clause]
+
+
+def _part(contract: Contract, start: int, end: int) -> Passage:
+    return Passage(contract.text[start:end], start, end)
 
 
 def _answer(contract: Contract, number: int, clause_type: str) -> Answer:

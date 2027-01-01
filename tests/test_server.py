@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from clause_review.data.repository import Source
+from clause_review.domain.scoring import Outcome
 from clause_review.ui.answer_list import ANSWER_LIST_ID, answer_row
 from clause_review.ui.app import HEALTH_PATH
 from clause_review.ui.layout import SHOWN_CONTRACT_ID, VIEWER_ID
@@ -90,7 +91,9 @@ def test_forked_worker_answers_while_databricks_cannot_be_reached(
         send(
             f"{VIEWER_ID}.text",
             {
-                f"{ANSWER_LIST_ID}.selectedRows": [answer_row(answers[f"invented-00{number}-3"])],
+                f"{ANSWER_LIST_ID}.selectedRows": [
+                    answer_row(answers[f"invented-00{number}-3"], Outcome.RIGHT_PASSAGE)
+                ],
                 f"{SHOWN_CONTRACT_ID}.data": None,
             },
         )[VIEWER_ID]["text"]

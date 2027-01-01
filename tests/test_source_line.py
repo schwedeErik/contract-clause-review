@@ -19,6 +19,7 @@ from werkzeug.serving import make_server
 from clause_review.data.repository import Source
 from clause_review.data.sources import open_repository
 from clause_review.domain.answers import Answer
+from clause_review.domain.scoring import Outcome
 from clause_review.ui import source_line
 from clause_review.ui.answer_list import ANSWER_LIST_ID, answer_row
 from clause_review.ui.app import HEALTH_PATH, create_app
@@ -133,7 +134,7 @@ def test_token_is_in_no_response_and_no_log(
         text: str = response.get_data(as_text=True)
         return text
 
-    row = answer_row(answers["invented-002-3"])
+    row = answer_row(answers["invented-002-3"], Outcome.RIGHT_PASSAGE)
     contract = send(
         f"{VIEWER_ID}.text",
         {f"{ANSWER_LIST_ID}.selectedRows": [row], f"{SHOWN_CONTRACT_ID}.data": None},

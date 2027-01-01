@@ -27,10 +27,10 @@ limits, loads the page and opens every contract once. The highest values of thre
 | | |
 |---|---:|
 | Highest memory use | 111 MB |
-| List of all answers | 469 kB |
+| List of all answers | 486 kB |
 | Opening a contract, median | 27 kB in 0.3 s |
 | Opening the longest contract | 304 kB |
-| Next answer in the same contract | 1 kB |
+| Next answer in the same contract | 7 kB |
 
 The page loads without any contract text. Opening an answer loads the text of its contract, and the
-next answer in the same contract only sends the new position.
+next answer in the same contract only sends the passages of the model and of the experts.

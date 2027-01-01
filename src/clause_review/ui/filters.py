@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlencode
 
 from clause_review.domain.answers import Answer
+from clause_review.domain.scoring import Outcome
 from clause_review.domain.triage import UNCERTAIN_BELOW, is_uncertain
 from clause_review.ui.wording import NOT_FOUND
 
@@ -18,6 +19,30 @@ class Result(StrEnum):
 
     NOT_FOUND = "not-found"
     UNCERTAIN = "uncertain"
+    # These four compare the answer with the experts, and each answer is one of them.
+    RIGHT = "right"
+    FALSE_FIND = "false-find"
+    WRONG_PASSAGE = "wrong-passage"
+    MISSED_CLAUSE = "missed-clause"
+
+    @property
+    def needs_experts(self) -> bool:
+        """Whether only the comparison with the experts shows that an answer is of this kind."""
+        return self not in (Result.NOT_FOUND, Result.UNCERTAIN)
+
+
+_RESULTS = {
+    Outcome.RIGHT_PASSAGE: Result.RIGHT,
+    Outcome.RIGHT_NO_CLAUSE: Result.RIGHT,
+    Outcome.FALSE_FIND: Result.FALSE_FIND,
+    Outcome.WRONG_PASSAGE: Result.WRONG_PASSAGE,
+    Outcome.MISSED_CLAUSE: Result.MISSED_CLAUSE,
+}
+
+
+def compared_result(outcome: Outcome) -> Result:
+    """Return the kind under which the list shows an answer with this outcome."""
+    return _RESULTS[outcome]
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,13 +55,14 @@ class Filters:
     up_to: float | None = None
     """The highest confidence. It comes from the review planner and has no field of its own."""
 
-    def accept(self, answer: Answer) -> bool:
-        """Return whether the list shows this answer."""
+    def accept(self, answer: Answer, outcome: Outcome) -> bool:
+        """Return whether the list shows this answer, which has this outcome."""
         return (
             self.clause_type in (None, answer.clause_type)
             and self.contract_id in (None, answer.contract_id)
             and (self.result is not Result.NOT_FOUND or answer.passage is None)
             and (self.result is not Result.UNCERTAIN or is_uncertain(answer))
+            and self._compared_result() in (None, compared_result(outcome))
             and (self.up_to is None or answer.confidence <= self.up_to)
         )
 
@@ -46,6 +72,7 @@ class Filters:
             "clause_type": self.clause_type,
             "contract_id": self.contract_id,
             "answer": NOT_FOUND if self.result is Result.NOT_FOUND else None,
+            "compared": self._compared_result(),
         }
         model: dict[str, Any] = {
             column: {"filterType": "text", "type": "equals", "filter": value}
@@ -62,6 +89,9 @@ class Filters:
         elif limits:
             model["confidence"] = {"filterType": "number", "operator": "AND", "conditions": limits}
         return model
+
+    def _compared_result(self) -> Result | None:
+        return self.result if self.result and self.result.needs_experts else None
 
 
 def _limit(kind: str, confidence: float) -> dict[str, Any]:

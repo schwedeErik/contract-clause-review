@@ -22,6 +22,18 @@ def test_passage_refuses_impossible_positions(text: str, start: int, end: int) -
         Passage(text=text, start=start, end=end)
 
 
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [(14, 19, True), (0, 15, True), (18, 20, True), (0, 30, True), (0, 14, False), (19, 30, False)],
+)
+def test_passages_overlap_if_they_share_a_character(start: int, end: int, expected: bool) -> None:
+    passage = Passage(TEXT[14:19], 14, 19)
+    other = Passage(TEXT[start:end], start, end)
+
+    assert passage.overlaps(other) is expected
+    assert other.overlaps(passage) is expected
+
+
 @pytest.mark.parametrize("confidence", [-0.01, 1.01, float("nan")])
 def test_answer_refuses_a_confidence_that_is_not_a_share(confidence: float) -> None:
     with pytest.raises(ValueError, match="between 0 and 1"):

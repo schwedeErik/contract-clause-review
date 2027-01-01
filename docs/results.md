@@ -57,9 +57,13 @@ always says "no clause found".
 - **The model rarely misses a clause, but often finds one that is not there.** 170 of the 207 errors
   are false finds. That fits a tool in which a person checks each answer: a wrong find is rejected
   quickly, a missed clause is not noticed.
+- **Nine of the 34 wrong passages overlap a passage of the experts,** but share less than half of the
+  words with it. The other 25 are somewhere else in the contract.
 - **For three clause types, the error rate is higher than the baseline:** Change Of Control, Notice
   Period To Terminate Renewal and Termination For Convenience. They are rare, so always saying "no
   clause found" is often right, but it would never find a single one.
+- **Everybody can look at the errors.** The overview page links to the answers of each kind, and the
+  review page shows the passage of the model and those of the experts in the same contract.
 - **Nothing was tuned on these contracts.** A higher limit for showing a passage would probably
   lower the error rate, but choosing it here would make the numbers look better than they are.
 

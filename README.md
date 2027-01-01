@@ -12,18 +12,21 @@ often the model is right.
 
 ![A recording in the dark mode: a point moves along a curve, and a sentence says how many errors a person finds who checks that many answers](docs/images/planner.gif)
 
-![The review page in the dark mode: the filtered list on the left, the marked source passage on the right](docs/images/review.jpg)
+![The review page in the dark mode: the list shows the answers with the wrong passage, and the contract shows that the model marked the effective date and the experts the termination date](docs/images/review.jpg)
 
 ![The overview in the light mode: how many answers are right, the three kinds of error, and the review planner](docs/images/overview.jpg)
 
 ![A chart in the dark mode with one dot per answer: the confidence of each clause type, its median, and the label of one answer](docs/images/confidence.jpg)
 
-- **Overview** shows how often the model is right, and how many errors a person finds who checks only
-  some answers. Move the point, and a link opens these answers. Other charts show where the model
-  found nothing or is uncertain. A click on a bar opens its answers in the list, and a click on a dot
-  opens one answer with its passage. Each chart has a table with its numbers.
+- **Overview** shows how often the model is right, with a link to the answers of each kind of error,
+  and how many errors a person finds who checks only some answers. Move the point, and a link opens
+  these answers. Other charts show where the model found nothing or is uncertain. A click on a bar
+  opens its answers in the list, and a click on a dot opens one answer with its passage. Each chart
+  has a table with its numbers.
 - **Review** lists all answers, the lowest confidence first. Beside the list is the contract, with the
   source passage marked and in view. Each answer can be accepted or rejected.
+- **Compare with the experts** is a switch above the contract. It says if the answer is right and why,
+  and marks what the experts marked. It starts switched off, so that you can judge for yourself first.
 - **Light and dark mode:** the app starts in the mode of the system, and a switch changes it.
 
 ## Quick start
@@ -166,8 +169,8 @@ make viewer            # build the browser code again after a change in viewer/
 ## Known limits
 
 - **Nobody has corrected the answers.** About one in four is wrong.
-- **One answer per contract and clause type.** If a contract has several such clauses, the others are
-  not shown.
+- **One answer per contract and clause type.** If a contract has several such clauses, only the
+  comparison with the experts shows the others.
 - **Decisions are for the visitor alone.** They are not sent, shared or exported, and deleting the
   data of the site deletes them.
 - **No login and no roles.** The app shows public data and stores nothing on the server.

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import NamedTuple
 
-from clause_review.domain.answers import Passage
+from clause_review.domain.answers import Answer, Passage
 
 MIN_OVERLAP = 0.5
 
@@ -23,6 +23,11 @@ class Question(NamedTuple):
 
     contract_id: str
     clause_type: str
+
+
+def question_of(answer: Answer) -> Question:
+    """Return the question that an answer belongs to."""
+    return Question(answer.contract_id, answer.clause_type)
 
 
 class Outcome(Enum):
@@ -101,6 +106,16 @@ def judge(answer: Passage | None, labels: Sequence[Passage]) -> Outcome:
     return Outcome.WRONG_PASSAGE
 
 
+def passages_by_question(
+    labels: Iterable[tuple[Question, Passage]],
+) -> defaultdict[Question, list[Passage]]:
+    """Collect what the experts marked for each question. Any other question has no passages."""
+    passages: defaultdict[Question, list[Passage]] = defaultdict(list)
+    for question, passage in labels:
+        passages[question].append(passage)
+    return passages
+
+
 def judge_all(
     answers: Iterable[tuple[Question, Passage | None]],
     labels: Iterable[tuple[Question, Passage]],
@@ -115,11 +130,9 @@ def judge_all(
             error rate over an incomplete set would look like a complete one.
     """
     answers_to: defaultdict[Question, list[Passage | None]] = defaultdict(list)
-    labels_for: defaultdict[Question, list[Passage]] = defaultdict(list)
     for question, answer in answers:
         answers_to[question].append(answer)
-    for question, label in labels:
-        labels_for[question].append(label)
+    labels_for = passages_by_question(labels)
 
     questions = _all_questions(answers_to.keys() | labels_for.keys())
     _require_one_answer_each({question: len(answers_to[question]) for question in questions})

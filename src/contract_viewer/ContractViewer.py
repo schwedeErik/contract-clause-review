@@ -24,16 +24,36 @@ class ContractViewer(Component):
     """A ContractViewer component.
 Shows a contract, marks a passage in it and scrolls to it. Without a passage it says that no
 clause was found. With a passage that is not in the contract it shows an error. Without a text it
-shows nothing.
+shows nothing. On request, it also marks what the experts marked, and says if the answer is right.
 
 Keyword arguments:
 
 - id (string; optional):
     The ID of this component, used to identify it in callbacks.
 
+- answerId (string; optional):
+    The answer that the passage belongs to. The viewer scrolls to the
+    passage of each new one.
+
+- compare (boolean; default False):
+    Whether the visitor sees the comparison with the experts. A switch
+    changes it.
+
 - end (number; optional):
     Index after the last character of the passage, counted as Python
     counts.
+
+- experts (list of dicts; optional):
+    The passages that the experts marked, in any order. They follow
+    the same rules as the other.
+
+    `experts` is a list of dicts with keys:
+
+    - start (number; required)
+
+    - end (number; required)
+
+    - quote (string; required)
 
 - label (string; default 'Contract text'):
     Name of the text region for screen readers.
@@ -49,26 +69,42 @@ Keyword arguments:
 
 - text (string; optional):
     The full text of the contract. Leave it out as long as there is no
-    contract to show."""
+    contract to show.
+
+- verdict (string; optional):
+    Says whether the answer is right, and why. Without it, there is no
+    comparison with the experts."""
     _children_props: typing.List[str] = []
     _base_nodes = ['children']
     _namespace = 'contract_viewer'
     _type = 'ContractViewer'
+    Experts = TypedDict(
+        "Experts",
+            {
+            "start": NumberType,
+            "end": NumberType,
+            "quote": str
+        }
+    )
 
 
     def __init__(
         self,
         id: typing.Optional[typing.Union[str, dict]] = None,
         text: typing.Optional[typing.Union[str]] = None,
+        answerId: typing.Optional[typing.Union[str]] = None,
         start: typing.Optional[typing.Union[NumberType]] = None,
         end: typing.Optional[typing.Union[NumberType]] = None,
         quote: typing.Optional[typing.Union[str]] = None,
+        verdict: typing.Optional[typing.Union[str]] = None,
+        experts: typing.Optional[typing.Sequence["Experts"]] = None,
+        compare: typing.Optional[bool] = None,
         label: typing.Optional[str] = None,
         **kwargs
     ):
-        self._prop_names = ['id', 'end', 'label', 'quote', 'start', 'text']
+        self._prop_names = ['id', 'answerId', 'compare', 'end', 'experts', 'label', 'quote', 'start', 'text', 'verdict']
         self._valid_wildcard_attributes =            []
-        self.available_properties = ['id', 'end', 'label', 'quote', 'start', 'text']
+        self.available_properties = ['id', 'answerId', 'compare', 'end', 'experts', 'label', 'quote', 'start', 'text', 'verdict']
         self.available_wildcard_properties =            []
         _explicit_args = kwargs.pop('_explicit_args')
         _locals = locals()

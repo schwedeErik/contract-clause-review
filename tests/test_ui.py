@@ -7,13 +7,19 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from dash import Dash
+from dash import Dash, dcc
 
 from clause_review.data.parquet_repository import ParquetRepository
 from clause_review.data.repository import RepositoryError
 from clause_review.domain.answers import Answer, Contract
 from clause_review.domain.labels import CLAUSE_TYPES
-from clause_review.domain.scoring import Outcome, Question, judge_all, tally
+from clause_review.domain.scoring import (
+    Outcome,
+    Question,
+    passages_by_question,
+    question_of,
+    tally,
+)
 from clause_review.ui.answer_list import (
     ANSWER_COUNT_ID,
     ANSWER_LIST_ID,
@@ -31,6 +37,7 @@ from clause_review.ui.layout import (
     SHOWN_CONTRACT_ID,
     VIEWER_ID,
 )
+from clause_review.ui.overview import overview
 from clause_review.ui.wording import confidence_text
 from contract_viewer import ReviewPlanner
 from scripts.callback_request import callback_request
@@ -63,13 +70,19 @@ def app(recording: RecordingRepository) -> Dash:
     return create_app(recording)
 
 
-def send(app: Dash, output: str, values: dict[str, Any]) -> Update:
-    """Run the callback with this output and return the properties it changes, by component."""
+def send(
+    app: Dash, output: str, values: dict[str, Any], changed: list[str] | None = None
+) -> Update:
+    """Run the callback with this output and return the properties it changes, by component.
+
+    `changed` names the inputs that have changed. Without it, all of them have.
+    """
     client = app.server.test_client()
     callbacks = client.get("/_dash-dependencies").get_json()
-    response = client.post(
-        "/_dash-update-component", json=callback_request(callbacks, output, values)
-    )
+    body = callback_request(callbacks, output, values)
+    if changed is not None:
+        body["changedPropIds"] = changed
+    response = client.post("/_dash-update-component", json=body)
     assert response.status_code == 200
     update: Update = response.get_json()["response"]
     return update
@@ -81,7 +94,9 @@ def select(app: Dash, answer: Answer | None, shown_contract: str | None = None) 
         app,
         f"{VIEWER_ID}.text",
         {
-            f"{ANSWER_LIST_ID}.selectedRows": [] if answer is None else [answer_row(answer)],
+            f"{ANSWER_LIST_ID}.selectedRows": (
+                [] if answer is None else [answer_row(answer, Outcome.RIGHT_PASSAGE)]
+            ),
             f"{SHOWN_CONTRACT_ID}.data": shown_contract,
         },
     )
@@ -103,9 +118,12 @@ def test_page_names_its_sources_and_contains_no_contract_text(
 def test_overview_says_how_many_answers_are_right(
     app: Dash, recording: RecordingRepository, answers: dict[str, Answer]
 ) -> None:
-    marked = {question for question, _ in recording.list_labels()}
+    marked = passages_by_question(recording.list_labels())
+    # Here, a right passage always has the same text.
     right = sum(
-        (answer.passage is not None) == ((answer.contract_id, answer.clause_type) in marked)
+        answer.passage in marked[question_of(answer)]
+        if answer.passage
+        else not marked[question_of(answer)]
         for answer in answers.values()
     )
     layout = app.server.test_client().get("/_dash-layout").get_data(as_text=True)
@@ -114,34 +132,45 @@ def test_overview_says_how_many_answers_are_right(
     assert f"The model is right in {right} of 816 answers" in layout
 
 
-def test_overview_counts_each_kind_of_error(app: Dash, recording: RecordingRepository) -> None:
-    outcomes = judge_all(
-        (
-            (Question(answer.contract_id, answer.clause_type), answer.passage)
-            for answer in recording.list_answers()
-        ),
-        recording.list_labels(),
-    )
+def test_overview_counts_each_kind_of_error_and_links_to_it(
+    app: Dash, outcomes: dict[Question, Outcome]
+) -> None:
     counts = tally(outcomes.values()).counts
-    layout = app.server.test_client().get("/_dash-layout").get_data(as_text=True)
 
-    shown = re.findall(r'"children":(\d+)\},"type":"Strong"[^}]*\}," ([^"]+)"', layout)
+    links = {
+        vars(part)["href"]: (children[0].children, children[1])
+        for part in app.layout._traverse()
+        if isinstance(part, dcc.Link)
+        if isinstance(children := vars(part)["children"], list)
+    }
 
-    assert {text: int(number) for number, text in shown} == {
-        "right": counts[Outcome.RIGHT_PASSAGE] + counts[Outcome.RIGHT_NO_CLAUSE],
-        "found a clause that is not there": counts[Outcome.FALSE_FIND],
-        "marked the wrong passage": counts[Outcome.WRONG_PASSAGE],
-        "missed a clause": counts[Outcome.MISSED_CLAUSE],
+    assert links == {
+        "/review?result=right": (
+            counts[Outcome.RIGHT_PASSAGE] + counts[Outcome.RIGHT_NO_CLAUSE],
+            " right",
+        ),
+        "/review?result=false-find": (
+            counts[Outcome.FALSE_FIND],
+            " found a clause that is not there",
+        ),
+        "/review?result=wrong-passage": (
+            counts[Outcome.WRONG_PASSAGE],
+            " marked the wrong passage",
+        ),
+        "/review?result=missed-clause": (counts[Outcome.MISSED_CLAUSE], " missed a clause"),
     }
 
 
+def test_overview_has_no_link_to_an_empty_list() -> None:
+    layout = str(overview([], {Question("a", "Governing Law"): Outcome.RIGHT_NO_CLAUSE})[0])
+
+    assert "result=right" in layout
+    assert "result=missed-clause" not in layout
+
+
 def test_planner_gets_each_answer_once_with_its_result(
-    app: Dash, recording: RecordingRepository, answers: dict[str, Answer]
+    app: Dash, outcomes: dict[Question, Outcome], answers: dict[str, Answer]
 ) -> None:
-    outcomes = judge_all(
-        ((Question(a.contract_id, a.clause_type), a.passage) for a in answers.values()),
-        recording.list_labels(),
-    )
     (planner,) = (part for part in app.layout._traverse() if isinstance(part, ReviewPlanner))
     clauses = vars(planner)["clauses"]
 
@@ -152,8 +181,7 @@ def test_planner_gets_each_answer_once_with_its_result(
                 answer.confidence
                 for answer in answers.values()
                 if answer.clause_type == clause["name"]
-                if outcomes[Question(answer.contract_id, answer.clause_type)].is_right
-                == (kind == "right")
+                if outcomes[question_of(answer)].is_right == (kind == "right")
             )
 
 
@@ -184,6 +212,44 @@ def test_selecting_an_answer_shows_its_passage_in_the_contract(
     assert viewer["label"] == "Text of Invented contract 002"
     assert update[SHOWN_CONTRACT_ID]["data"] == "invented-002"
     assert update[DECISION_BAR_ID]["answerId"] == "invented-002-3"
+
+
+def test_viewer_gets_what_the_experts_marked_and_what_it_means(
+    app: Dash, recording: RecordingRepository, answers: dict[str, Answer]
+) -> None:
+    marked = passages_by_question(recording.list_labels())
+    answer = next(a for a in answers.values() if a.passage and len(marked[question_of(a)]) == 2)
+
+    viewer = select(app, answer)[VIEWER_ID]
+
+    assert viewer["answerId"] == answer.answer_id
+    assert viewer["verdict"] == "Right: this is one of 2 passages that the experts marked."
+    assert [viewer["text"][e["start"] : e["end"]] for e in viewer["experts"]] == [
+        label.text for label in marked[question_of(answer)]
+    ]
+    assert all(viewer["text"][e["start"] : e["end"]] == e["quote"] for e in viewer["experts"])
+    # The visitor decides with the switch whether to see it.
+    assert "compare" not in viewer
+
+
+def test_choosing_a_kind_of_error_shows_the_comparison(app: Dash) -> None:
+    def compared_after(changed: str, result: str | None) -> bool:
+        values = {
+            f"{CLAUSE_TYPE_FILTER_ID}.value": None,
+            f"{CONTRACT_FILTER_ID}.value": None,
+            f"{RESULT_FILTER_ID}.value": result,
+            f"{UP_TO_ID}.data": None,
+        }
+        update = send(app, f"{ANSWER_LIST_ID}.filterModel", values, changed=[changed])
+        return VIEWER_ID in update and update[VIEWER_ID]["compare"] is True
+
+    assert compared_after(f"{RESULT_FILTER_ID}.value", "wrong-passage")
+    assert compared_after(f"{RESULT_FILTER_ID}.value", "right")
+    # These do not give away what the experts marked.
+    assert not compared_after(f"{RESULT_FILTER_ID}.value", "not-found")
+    assert not compared_after(f"{RESULT_FILTER_ID}.value", None)
+    # The visitor may have switched it off, and has only changed another filter since.
+    assert not compared_after(f"{CONTRACT_FILTER_ID}.value", "wrong-passage")
 
 
 def test_text_is_not_read_or_sent_again_for_the_same_contract(
@@ -301,7 +367,7 @@ def test_list_says_that_it_shows_only_the_least_confident_answers(
 
 
 def test_an_answer_opens_by_itself_if_the_filters_leave_only_this_one(
-    app: Dash, answers: dict[str, Answer]
+    app: Dash, answers: dict[str, Answer], outcomes: dict[Question, Outcome]
 ) -> None:
     only = next(iter(answers.values()))
     filters = {
@@ -312,7 +378,7 @@ def test_an_answer_opens_by_itself_if_the_filters_leave_only_this_one(
     }
 
     update = send(app, f"{ANSWER_LIST_ID}.filterModel", filters)
-    assert update[ANSWER_LIST_ID]["selectedRows"] == [answer_row(only)]
+    assert update[ANSWER_LIST_ID]["selectedRows"] == [answer_row(only, outcomes[question_of(only)])]
 
     # With several answers, the visitor chooses, and an open one stays open.
     filters[f"{CONTRACT_FILTER_ID}.value"] = None
@@ -333,7 +399,8 @@ def test_list_gets_only_the_start_of_a_long_passage(answers: dict[str, Answer]) 
             clause_type="Governing Law",
             confidence=0.5,
             passage=type(answer.passage)(long_text, 0, len(long_text)),
-        )
+        ),
+        Outcome.WRONG_PASSAGE,
     )
 
     assert row["answer"].startswith("The parties agree The parties")

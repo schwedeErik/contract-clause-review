@@ -8,7 +8,7 @@ from dash import ClientsideFunction, Dash, Input, Output, State, ctx, no_update
 from dash.exceptions import PreventUpdate
 
 from clause_review.data.repository import PageRepository, RepositoryError, Source
-from clause_review.domain.scoring import Question, judge_all
+from clause_review.domain.scoring import judge_all, passages_by_question, question_of
 from clause_review.ui.answer_list import (
     ANSWER_COUNT_ID,
     ANSWER_LIST_ID,
@@ -21,6 +21,7 @@ from clause_review.ui.answer_list import (
     answer_row,
     count_text,
 )
+from clause_review.ui.comparison import verdict
 from clause_review.ui.filters import Filters, Result, read_link
 from clause_review.ui.layout import (
     ADDRESS_ID,
@@ -39,6 +40,7 @@ from clause_review.ui.mode import MODE_SCRIPT, follow_mode
 from clause_review.ui.overview import CHART_IDS, CHARTS_WITH_LINKS, PLANNER_ID
 from clause_review.ui.source_line import keep_source_line_right
 from clause_review.ui.wording import confidence_text
+from contract_viewer import ContractViewer
 
 HEALTH_PATH = "/health"
 
@@ -63,13 +65,11 @@ def create_app(repository: PageRepository) -> Dash:
     app.index_string = re.sub(r"<(/?)footer>", r"<\1div>", app.index_string)
     follow_mode(app, CHART_IDS)
     answers = {answer.answer_id: answer for answer in repository.list_answers()}
+    labels = repository.list_labels()
     outcomes = judge_all(
-        (
-            (Question(answer.contract_id, answer.clause_type), answer.passage)
-            for answer in answers.values()
-        ),
-        repository.list_labels(),
+        ((question_of(answer), answer.passage) for answer in answers.values()), labels
     )
+    marked_by_experts = passages_by_question(labels)
     app.layout = page(list(answers.values()), outcomes, repository.source())
 
     def health() -> str:
@@ -122,6 +122,7 @@ def create_app(repository: PageRepository) -> Dash:
         Output(ANSWER_LIST_ID, "filterModel"),
         Output(ANSWER_COUNT_ID, "children"),
         Output(ANSWER_LIST_ID, "selectedRows"),
+        Output(VIEWER_ID, "compare"),
         Input(CLAUSE_TYPE_FILTER_ID, "value"),
         Input(CONTRACT_FILTER_ID, "value"),
         Input(RESULT_FILTER_ID, "value"),
@@ -130,13 +131,25 @@ def create_app(repository: PageRepository) -> Dash:
     )
     def filter_answers(
         clause_type: str | None, contract_id: str | None, result: str | None, up_to: float | None
-    ) -> tuple[dict[str, Any], str, Any]:
+    ) -> tuple[dict[str, Any], str, Any, Any]:
         filters = Filters(clause_type, contract_id, Result(result) if result else None, up_to)
-        shown = [answer for answer in answers.values() if filters.accept(answer)]
+        shown = [
+            answer
+            for answer in answers.values()
+            if filters.accept(answer, outcomes[question_of(answer)])
+        ]
         # With a single answer, there is nothing to choose, so it opens by itself.
-        selected = [answer_row(shown[0])] if len(shown) == 1 else no_update
+        selected = (
+            [answer_row(shown[0], outcomes[question_of(shown[0])])]
+            if len(shown) == 1
+            else no_update
+        )
         count = count_text(len(shown), len(answers), least_confident=up_to is not None)
-        return filters.grid_model(), count, selected
+        # This choice gives away what the experts marked, so there is nothing left to hide. Another
+        # filter does not undo what the visitor has set with the switch.
+        is_chosen = f"{RESULT_FILTER_ID}.value" in ctx.triggered_prop_ids
+        compare = is_chosen and filters.result is not None and filters.result.needs_experts
+        return filters.grid_model(), count, selected, compare or no_update
 
     # One callback for the whole panel. With several, a new position could meet the old text.
     @app.callback(
@@ -148,6 +161,9 @@ def create_app(repository: PageRepository) -> Dash:
             "end": Output(VIEWER_ID, "end"),
             "quote": Output(VIEWER_ID, "quote"),
             "label": Output(VIEWER_ID, "label"),
+            "answer": Output(VIEWER_ID, "answerId"),
+            "verdict": Output(VIEWER_ID, "verdict"),
+            "experts": Output(VIEWER_ID, "experts"),
             "shown_contract": Output(SHOWN_CONTRACT_ID, "data"),
             "shown_answer": Output(DECISION_BAR_ID, "answerId"),
         },
@@ -179,6 +195,8 @@ def create_app(repository: PageRepository) -> Dash:
                     "answer, or this one again later.",
                 )
         passage = answer.passage
+        question = question_of(answer)
+        experts = marked_by_experts[question]
         return {
             "heading": answer.clause_type,
             "detail": f"{answer.contract_title}, confidence {confidence_text(answer.confidence)}",
@@ -187,6 +205,12 @@ def create_app(repository: PageRepository) -> Dash:
             "end": None if passage is None else passage.end,
             "quote": None if passage is None else passage.text,
             "label": f"Text of {answer.contract_title}",
+            "answer": answer.answer_id,
+            "verdict": verdict(passage, experts, outcomes[question]),
+            "experts": [
+                ContractViewer.Experts(start=label.start, end=label.end, quote=label.text)
+                for label in experts
+            ],
             "shown_contract": answer.contract_id,
             "shown_answer": answer.answer_id,
         }
@@ -203,6 +227,9 @@ def _empty_panel(heading: str, detail: str) -> dict[str, Any]:
         "end": None,
         "quote": None,
         "label": None,
+        "answer": None,
+        "verdict": None,
+        "experts": [],
         "shown_contract": None,
         "shown_answer": None,
     }
