@@ -80,9 +80,9 @@ limits, loads the page and opens every contract once. It measured:
 
 | | |
 |---|---:|
-| Highest memory use | 109 MB |
+| Highest memory use | 123 MB |
 | List of all answers | 308 kB |
-| Opening a contract, median | 26 kB in 0.7 s |
+| Opening a contract, median | 26 kB in 0.3 s |
 | Opening the longest contract | 304 kB |
 | Next answer in the same contract | under 1 kB |
 
