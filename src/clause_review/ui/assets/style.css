@@ -45,10 +45,44 @@ header .notice {
   color: var(--ink);
 }
 
-h2 + p {
+section > p {
   margin: 0 0 0.75rem;
   color: var(--ink-soft);
   overflow-wrap: anywhere;
+}
+
+nav {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+nav a {
+  padding: 0.5rem 0.9rem;
+  border-bottom: 3px solid transparent;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+nav a:hover {
+  border-color: var(--line);
+}
+
+nav a[aria-current] {
+  border-color: var(--ink);
+  font-weight: 600;
+}
+
+main[hidden] {
+  display: none;
+}
+
+/* They get the focus after a change of the page or a click, which needs no frame around
+   everything. */
+main:focus,
+.passage:focus {
+  outline: none;
 }
 
 main {
@@ -56,12 +90,6 @@ main {
   align-items: start;
   gap: 1rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.column {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .panel {
@@ -104,9 +132,69 @@ main {
   font-weight: 600;
 }
 
-#answer-count {
+/* The two short filters share a line, and the long names of contracts get one of their own. */
+.filters > div:nth-child(2) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.list-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin: 0.75rem 0 0.5rem;
+}
+
+#answer-count {
+  margin: 0;
   color: var(--ink-soft);
+}
+
+button#clear-filters {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--ink-soft);
+  border-radius: 0.3rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.25rem 0.5rem;
+  border-top: 1px solid var(--line);
+  text-align: right;
+}
+
+th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+tbody th {
+  font-weight: normal;
+}
+
+thead th {
+  border-top: 0;
+}
+
+/* Easier to hit with a finger than the digits alone. */
+td a {
+  display: inline-block;
+  min-width: 1.5rem;
+  padding-block: 0.1rem;
+}
+
+/* The fields above the list show the filters, and the header has no room for a sign. */
+.answer-list .ag-header-label-icon.ag-filter-icon {
+  display: none;
 }
 
 /* With a fixed height, the list only builds the rows in view and not all of them. */

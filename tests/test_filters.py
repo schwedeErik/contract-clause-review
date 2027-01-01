@@ -1,0 +1,50 @@
+from itertools import product
+
+import pytest
+
+from clause_review.domain.answers import Answer
+from clause_review.ui.filters import Filters, Result, read_link, review_link
+
+CLAUSE_TYPES = {"Governing Law", "Cap On Liability"}
+
+
+@pytest.mark.parametrize(
+    ("result", "clause_type"), list(product(Result, [None, "Governing Law", "Cap On Liability"]))
+)
+def test_a_link_sets_the_filters_it_was_made_for(result: Result, clause_type: str | None) -> None:
+    path, _, query = review_link(result, clause_type).partition("?")
+
+    assert path == "/review"
+    assert read_link(f"?{query}", CLAUSE_TYPES) == Filters(clause_type=clause_type, result=result)
+
+
+@pytest.mark.parametrize(
+    "search", [None, "", "?", "?clause=Unknown", "?result=", "?result=<b>&clause=%00", "?other=1"]
+)
+def test_an_address_without_a_known_filter_sets_none(search: str | None) -> None:
+    assert read_link(search, CLAUSE_TYPES) is None
+
+
+def test_an_unknown_value_does_not_disturb_the_other_filter() -> None:
+    filters = read_link("?clause=Governing+Law&result=wrong", CLAUSE_TYPES)
+
+    assert filters == Filters(clause_type="Governing Law")
+
+
+def test_result_filters_accept_the_right_answers(answers: dict[str, Answer]) -> None:
+    not_found = [a for a in answers.values() if Filters(result=Result.NOT_FOUND).accept(a)]
+    uncertain = [a for a in answers.values() if Filters(result=Result.UNCERTAIN).accept(a)]
+
+    assert not_found == [answer for answer in answers.values() if answer.passage is None]
+    assert uncertain == [answer for answer in answers.values() if answer.confidence < 0.5]
+
+
+def test_the_list_gets_the_same_filters() -> None:
+    assert Filters(result=Result.UNCERTAIN).grid_model() == {
+        "confidence": {"filterType": "number", "type": "lessThan", "filter": 0.5}
+    }
+    assert Filters("Governing Law", "c", Result.NOT_FOUND).grid_model() == {
+        "clause_type": {"filterType": "text", "type": "equals", "filter": "Governing Law"},
+        "contract_id": {"filterType": "text", "type": "equals", "filter": "c"},
+        "answer": {"filterType": "text", "type": "equals", "filter": "No clause found"},
+    }

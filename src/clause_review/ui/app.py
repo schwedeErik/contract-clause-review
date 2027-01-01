@@ -3,28 +3,35 @@
 from pathlib import Path
 from typing import Any
 
-from dash import Dash, Input, Output, State, no_update
+from dash import ClientsideFunction, Dash, Input, Output, State, ctx, no_update
+from dash.exceptions import PreventUpdate
 
 from clause_review.data.repository import RepositoryError, ReviewRepository
 from clause_review.ui.answer_list import (
     ANSWER_COUNT_ID,
     ANSWER_LIST_ID,
     CLAUSE_TYPE_FILTER_ID,
+    CLEAR_FILTERS_ID,
     CONTRACT_FILTER_ID,
+    RESULT_FILTER_ID,
     AnswerRow,
     count_text,
-    filter_model,
 )
+from clause_review.ui.filters import Filters, Result, read_link
 from clause_review.ui.layout import (
+    ADDRESS_ID,
     DECISION_BAR_ID,
     NO_SELECTION_DETAIL,
     NO_SELECTION_HEADING,
+    OVERVIEW_ID,
     PASSAGE_DETAIL_ID,
     PASSAGE_HEADING_ID,
+    REVIEW_ID,
     SHOWN_CONTRACT_ID,
     VIEWER_ID,
     page,
 )
+from clause_review.ui.overview import ATTENTION_CHART_ID
 from clause_review.ui.wording import confidence_text
 
 HEALTH_PATH = "/health"
@@ -52,21 +59,51 @@ def create_app(repository: ReviewRepository) -> Dash:
 
     app.server.add_url_rule(HEALTH_PATH, view_func=health)
 
+    clause_types = {answer.clause_type for answer in answers.values()}
+
+    app.clientside_callback(  # type: ignore[no-untyped-call]  # Dash ships it without types.
+        ClientsideFunction("pages", "show"),
+        Output(OVERVIEW_ID, "hidden"),
+        Output(REVIEW_ID, "hidden"),
+        Input(ADDRESS_ID, "pathname"),
+    )
+    app.clientside_callback(  # type: ignore[no-untyped-call]  # Dash ships it without types.
+        ClientsideFunction("pages", "follow"),
+        Output(ADDRESS_ID, "href"),
+        Output(ATTENTION_CHART_ID, "clickData"),
+        Input(ATTENTION_CHART_ID, "clickData"),
+        prevent_initial_call=True,
+    )
+
+    @app.callback(
+        Output(CLAUSE_TYPE_FILTER_ID, "value"),
+        Output(CONTRACT_FILTER_ID, "value"),
+        Output(RESULT_FILTER_ID, "value"),
+        Input(ADDRESS_ID, "search"),
+        Input(CLEAR_FILTERS_ID, "n_clicks"),
+    )
+    def set_filters(search: str | None, _clicks: int | None) -> tuple[str | None, ...]:
+        cleared = ctx.triggered_id == CLEAR_FILTERS_ID
+        filters = Filters() if cleared else read_link(search, clause_types)
+        if filters is None:
+            # An address without filters leaves those that the visitor has chosen.
+            raise PreventUpdate
+        return filters.clause_type, filters.contract_id, filters.result
+
     @app.callback(
         Output(ANSWER_LIST_ID, "filterModel"),
         Output(ANSWER_COUNT_ID, "children"),
         Input(CLAUSE_TYPE_FILTER_ID, "value"),
         Input(CONTRACT_FILTER_ID, "value"),
+        Input(RESULT_FILTER_ID, "value"),
         prevent_initial_call=True,
     )
     def filter_answers(
-        clause_type: str | None, contract_id: str | None
+        clause_type: str | None, contract_id: str | None, result: str | None
     ) -> tuple[dict[str, Any], str]:
-        shown = sum(
-            clause_type in (None, answer.clause_type) and contract_id in (None, answer.contract_id)
-            for answer in answers.values()
-        )
-        return filter_model(clause_type, contract_id), count_text(shown, len(answers))
+        filters = Filters(clause_type, contract_id, Result(result) if result else None)
+        shown = sum(filters.accept(answer) for answer in answers.values())
+        return filters.grid_model(), count_text(shown, len(answers))
 
     # One callback for the whole panel. With several, a new position could meet the old text.
     @app.callback(

@@ -1,14 +1,16 @@
-"""The list of all answers with its two filters."""
+"""The list of all answers with its filters."""
 
 from collections.abc import Sequence
-from typing import Any, TypedDict
+from typing import TypedDict
 
 from dash import dcc, html
 from dash.development.base_component import Component
 from dash_ag_grid import AgGrid
 
 from clause_review.domain.answers import Answer
-from clause_review.ui.wording import NOT_FOUND, confidence_text
+from clause_review.domain.triage import UNCERTAIN_BELOW
+from clause_review.ui.filters import Result
+from clause_review.ui.wording import NOT_FOUND, UNCERTAIN, confidence_text
 from contract_viewer import DecisionProgress
 
 ANSWER_LIST_ID = "answer-list"
@@ -16,6 +18,8 @@ ANSWER_COUNT_ID = "answer-count"
 DECISION_PROGRESS_ID = "decision-progress"
 CLAUSE_TYPE_FILTER_ID = "clause-type-filter"
 CONTRACT_FILTER_ID = "contract-filter"
+RESULT_FILTER_ID = "result-filter"
+CLEAR_FILTERS_ID = "clear-filters"
 
 # More than a wide screen shows in one line. The contract viewer has the whole passage.
 _LONGEST_PREVIEW = 120
@@ -64,10 +68,24 @@ def answer_list(answers: Sequence[Answer]) -> list[Component]:
                     {name: name for name in {answer.clause_type for answer in answers}},
                 ),
                 _filter(CONTRACT_FILTER_ID, "Contract", contracts),
+                _filter(
+                    RESULT_FILTER_ID,
+                    "Result",
+                    {
+                        Result.NOT_FOUND.value: NOT_FOUND,
+                        Result.UNCERTAIN.value: f"{UNCERTAIN}, below {UNCERTAIN_BELOW:.0%}",
+                    },
+                ),
             ],
             className="filters",
         ),
-        html.P(count_text(len(answers), len(answers)), id=ANSWER_COUNT_ID, role="status"),
+        html.Div(
+            [
+                html.P(count_text(len(answers), len(answers)), id=ANSWER_COUNT_ID, role="status"),
+                html.Button("Clear filters", id=CLEAR_FILTERS_ID, type="button"),
+            ],
+            className="list-status",
+        ),
         html.Div(_grid(answers), className="answer-list"),
     ]
 
@@ -75,16 +93,6 @@ def answer_list(answers: Sequence[Answer]) -> list[Component]:
 def count_text(shown: int, total: int) -> str:
     """Return the sentence that says how many answers pass the filters."""
     return f"{total} answers" if shown == total else f"{shown} of {total} answers"
-
-
-def filter_model(clause_type: str | None, contract_id: str | None) -> dict[str, Any]:
-    """Return the filter for AG Grid. `None` means that this column is not filtered."""
-    wanted = {"clause_type": clause_type, "contract_id": contract_id}
-    return {
-        column: {"filterType": "text", "type": "equals", "filter": value}
-        for column, value in wanted.items()
-        if value is not None
-    }
 
 
 def _preview(text: str) -> str:
@@ -130,10 +138,17 @@ def _grid(answers: Sequence[Answer]) -> Component:
                 "autoHeight": True,
                 "cellStyle": {"lineHeight": 1.4, "paddingBlock": "0.6rem"},
             },
-            {"field": "answer", "headerName": "Model's answer", "flex": 3, "minWidth": 85},
+            {
+                "field": "answer",
+                "headerName": "Model's answer",
+                "filter": "agTextColumnFilter",
+                "flex": 3,
+                "minWidth": 85,
+            },
             {
                 "field": "confidence",
                 "headerName": "Confidence",
+                "filter": "agNumberColumnFilter",
                 "width": 122,
                 "resizable": False,
                 "sort": "asc",

@@ -7,10 +7,13 @@ its confidence and the passage the answer comes from.
 (the first visit can take about a minute).
 
 **Status:** early. The app shows what a published model answered about 102 real contracts. Nobody
-has corrected these answers, and the app cannot record corrections yet.
+has corrected these answers. You can accept or reject each one, for yourself and in your browser
+only.
 The [open issues](https://github.com/schwedeErik/contract-clause-review/issues) show the plan.
 
-![The chart and the answer list on the left, the marked source passage on the right](docs/images/review.jpg)
+![The overview: answers without a clause and uncertain answers per clause type](docs/images/overview.jpg)
+
+![The review page: the filtered list on the left, the marked source passage on the right](docs/images/review.jpg)
 
 ## Quick start
 
@@ -22,16 +25,37 @@ cd contract-clause-review
 make run
 ```
 
-Then open <http://127.0.0.1:8050>. The page has three parts:
+Then open <http://127.0.0.1:8050>. The app has two pages:
 
-- **A chart** with one mark per answer, by clause type and confidence. The clause type whose
-  passages have the lowest median confidence is on top.
-- **The list** of all answers, the lowest confidence first. It can be sorted, and filtered by clause
-  type and contract.
-- **The contract** of the selected answer, with the source passage marked and in view.
+- **Overview** shows per clause type how many answers are "no clause found" or uncertain, and how the
+  confidence is spread. A click on a bar, or on a number in the table below, opens these answers in
+  the list.
+- **Review** has the list of all answers, the lowest confidence first. It can be sorted, and filtered
+  by clause type, contract and result. Beside it is the contract of the selected answer, with the
+  source passage marked and in view.
 
-By keyboard, move in the list with the arrow keys, select with the space bar and go on to the
-contract with the tab key.
+**Uncertain** means a confidence below 50%. Then all other candidates in the contract together weigh
+more than the chosen one. The limit follows from how the confidence is calculated. It was not chosen
+by looking at which answers are right.
+
+The answers can be checked without a mouse. The same actions are buttons below the contract.
+
+| Key | What it does |
+|---|---|
+| Arrow keys, `Space` | Move in the list, open the answer |
+| `Tab` | Go on from the list to the contract |
+| `A`, `R` | Accept or reject the shown answer. The same key again takes the decision back. |
+| `N` | Open the next answer without a decision |
+
+The letters work while the focus is in the list or in the panel with the contract. Next follows the
+order and the filters of the list, skips decided answers, and goes on from the top after the end.
+
+**Decisions stay in your browser**, in its local storage, and are never sent to the server. They
+hold the id of the answer and "accepted" or "rejected". They survive a reload, and "Reset decisions"
+deletes them all after a confirmation. If the browser does not allow local storage, they last until
+you close or reload the page, and the page says so. A decision is your own opinion: it changes
+neither the model's answer nor the error rates below.
+[Decision 5](docs/decisions/0005-decisions-stay-in-the-browser.md) explains how this is ensured.
 
 The answers can be wrong. The confidence says how clearly an answer beat the other candidates in
 the same contract, not how likely it is to be right. The page says both.
@@ -179,8 +203,8 @@ GitHub Actions runs `make check` and `make image` on every pull request. The tes
 | `src/clause_review/model` | Reads the published model and runs it. Not used by the app. |
 | `src/clause_review/ui` | The Dash page. |
 | `scripts` | The check of the Docker image. |
-| `viewer` | The contract viewer, a React component in TypeScript, with its tests. |
-| `src/contract_viewer` | The viewer as Dash uses it from Python. Built from `viewer`. |
+| `viewer` | The contract viewer and the visitor's decisions, in React and TypeScript, with their tests. |
+| `src/contract_viewer` | Both as Dash uses them from Python. Built from `viewer`. |
 
 Fonts, colours and marks of all charts are in `src/clause_review/ui/chart_template.py`. A test checks
 their contrast against WCAG AA, and another one fails if a chart sets a colour or font of its own.

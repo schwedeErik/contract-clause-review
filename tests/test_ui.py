@@ -16,6 +16,7 @@ from clause_review.ui.answer_list import (
     ANSWER_LIST_ID,
     CLAUSE_TYPE_FILTER_ID,
     CONTRACT_FILTER_ID,
+    RESULT_FILTER_ID,
     answer_row,
 )
 from clause_review.ui.app import HEALTH_PATH, create_app
@@ -155,21 +156,32 @@ def test_contract_that_cannot_be_read_replaces_the_last_one_with_a_message(
 
 
 @pytest.mark.parametrize(
-    ("clause_type", "contract_id", "columns", "count"),
+    ("clause_type", "contract_id", "result", "columns", "count"),
     [
-        (None, None, set(), "816 answers"),
-        ("Governing Law", None, {"clause_type"}, "102 of 816 answers"),
-        (None, "invented-007", {"contract_id"}, "8 of 816 answers"),
-        ("Governing Law", "invented-007", {"clause_type", "contract_id"}, "1 of 816 answers"),
+        (None, None, None, set(), "816 answers"),
+        ("Governing Law", None, None, {"clause_type"}, "102 of 816 answers"),
+        (None, "invented-007", None, {"contract_id"}, "8 of 816 answers"),
+        (None, "invented-007", "not-found", {"contract_id", "answer"}, "2 of 816 answers"),
+        (None, None, "uncertain", {"confidence"}, "408 of 816 answers"),
+        ("Governing Law", "invented-007", None, {"clause_type", "contract_id"}, "1 of 816 answers"),
     ],
 )
 def test_filters_narrow_the_list_and_say_how_many_answers_are_left(
-    app: Dash, clause_type: str | None, contract_id: str | None, columns: set[str], count: str
+    app: Dash,
+    clause_type: str | None,
+    contract_id: str | None,
+    result: str | None,
+    columns: set[str],
+    count: str,
 ) -> None:
     update = send(
         app,
         f"{ANSWER_LIST_ID}.filterModel",
-        {f"{CLAUSE_TYPE_FILTER_ID}.value": clause_type, f"{CONTRACT_FILTER_ID}.value": contract_id},
+        {
+            f"{CLAUSE_TYPE_FILTER_ID}.value": clause_type,
+            f"{CONTRACT_FILTER_ID}.value": contract_id,
+            f"{RESULT_FILTER_ID}.value": result,
+        },
     )
 
     assert set(update[ANSWER_LIST_ID]["filterModel"]) == columns
