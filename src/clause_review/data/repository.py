@@ -3,7 +3,8 @@
 from enum import Enum, auto
 from typing import Protocol
 
-from clause_review.domain.answers import Answer, Contract
+from clause_review.domain.answers import Answer, Contract, Passage
+from clause_review.domain.scoring import Question
 
 
 class RepositoryError(Exception):
@@ -26,7 +27,7 @@ class Source(Enum):
 
 
 class ReviewRepository(Protocol):
-    """A source of contracts and of the answers a model gave about them.
+    """A source of contracts, of the answers a model gave about them, and of the expert labels.
 
     The server calls it from several threads at once.
     """
@@ -36,6 +37,14 @@ class ReviewRepository(Protocol):
 
         Raises:
             RepositoryError: If the source cannot be read or an answer cannot be right.
+        """
+        ...
+
+    def list_labels(self) -> list[tuple[Question, Passage]]:
+        """Return all passages the experts marked, with the question each one belongs to.
+
+        Raises:
+            RepositoryError: If the source cannot be read or a label cannot be right.
         """
         ...
 

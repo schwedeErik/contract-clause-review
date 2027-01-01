@@ -127,9 +127,9 @@ command turns on when it creates them.
 ## How the app reads
 
 The app reads the contracts with SQL over one connection. It uses the tables only while they hold the
-same answers and contracts as the files, and the files whenever Databricks is slow or fails.
+same answers, labels and contracts as the files, and the files whenever Databricks is slow or fails.
 [Decision 4](decisions/0004-databricks-with-a-copy.md) explains when it switches and how long it
-waits. It never reads `labels`.
+waits.
 
 After a load with new data, deploy the same files. Until then the app reads the files it has, and its
 log says that Databricks holds other data.

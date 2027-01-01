@@ -23,7 +23,7 @@ should read from Databricks, but the page has to work without it:
 `make compare-databricks` prints these times, and
 `systemd-run --user --scope -p CPUQuota=10% make compare-databricks` does it with a tenth of a
 processor (Linux). Measured on a laptop on 31 December 2026, with a running warehouse. When the
-warehouse had stopped, connecting and comparing everything took COLD.
+warehouse had stopped, the whole check took COLD.
 
 - **The server loads the app and then forks** (gunicorn with `--preload`) and answers with four
   threads. A connection does not survive a fork, and two threads must not share one.
@@ -51,8 +51,8 @@ What to do if the data differs:
 Option 3 for the time, and option 2 for the data.
 
 - **The app starts with the files** and asks nobody. `/health` never depends on Databricks.
-- **The check.** When somebody opens the page, a background thread connects and compares all answers
-  and the SHA-256 of every contract text, which Databricks computes. If all are equal, contracts come
+- **The check.** When somebody opens the page, a background thread connects and compares all answers,
+  all labels and the SHA-256 of every contract text, which Databricks computes. If all are equal, contracts come
   from Databricks from then on.
 - **Each contract is checked again.** The tables can be loaded again at any time, so the text that
   arrives must have the SHA-256 of the file's text. Otherwise the file is shown.

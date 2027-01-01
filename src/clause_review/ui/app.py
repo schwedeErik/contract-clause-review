@@ -3,27 +3,36 @@
 from pathlib import Path
 from typing import Any
 
-from dash import Dash, Input, Output, State, no_update
+from dash import ClientsideFunction, Dash, Input, Output, State, ctx, no_update
+from dash.exceptions import PreventUpdate
 
 from clause_review.data.repository import PageRepository, RepositoryError, Source
+from clause_review.domain.scoring import Question, judge_all
 from clause_review.ui.answer_list import (
     ANSWER_COUNT_ID,
     ANSWER_LIST_ID,
     CLAUSE_TYPE_FILTER_ID,
+    CLEAR_FILTERS_ID,
     CONTRACT_FILTER_ID,
+    RESULT_FILTER_ID,
     AnswerRow,
     count_text,
-    filter_model,
 )
+from clause_review.ui.filters import Filters, Result, read_link
 from clause_review.ui.layout import (
+    ADDRESS_ID,
+    DECISION_BAR_ID,
     NO_SELECTION_DETAIL,
     NO_SELECTION_HEADING,
+    OVERVIEW_ID,
     PASSAGE_DETAIL_ID,
     PASSAGE_HEADING_ID,
+    REVIEW_ID,
     SHOWN_CONTRACT_ID,
     VIEWER_ID,
     page,
 )
+from clause_review.ui.overview import ATTENTION_CHART_ID
 from clause_review.ui.source_line import keep_source_line_right
 from clause_review.ui.wording import confidence_text
 
@@ -34,7 +43,8 @@ def create_app(repository: PageRepository) -> Dash:
     """Create the app for one source of contracts and answers.
 
     Raises:
-        RepositoryError: If the answers cannot be read.
+        RepositoryError: If the answers or the expert labels cannot be read.
+        AnswerCountError: If a contract and clause type has no answer or several.
     """
     app = Dash(
         __name__,
@@ -43,7 +53,14 @@ def create_app(repository: PageRepository) -> Dash:
         assets_folder=str(Path(__file__).parent / "assets"),
     )
     answers = {answer.answer_id: answer for answer in repository.list_answers()}
-    app.layout = page(list(answers.values()), repository.source())
+    outcomes = judge_all(
+        (
+            (Question(answer.contract_id, answer.clause_type), answer.passage)
+            for answer in answers.values()
+        ),
+        repository.list_labels(),
+    )
+    app.layout = page(list(answers.values()), outcomes, repository.source())
 
     def health() -> str:
         # The host restarts the app when this fails, and a restart does not repair data.
@@ -55,21 +72,51 @@ def create_app(repository: PageRepository) -> Dash:
     if repository.source() is not Source.FILES:  # The files alone never change the line.
         keep_source_line_right(app, repository, Input(SHOWN_CONTRACT_ID, "data"))
 
+    clause_types = {answer.clause_type for answer in answers.values()}
+
+    app.clientside_callback(  # type: ignore[no-untyped-call]  # Dash ships it without types.
+        ClientsideFunction("pages", "show"),
+        Output(OVERVIEW_ID, "hidden"),
+        Output(REVIEW_ID, "hidden"),
+        Input(ADDRESS_ID, "pathname"),
+    )
+    app.clientside_callback(  # type: ignore[no-untyped-call]  # Dash ships it without types.
+        ClientsideFunction("pages", "follow"),
+        Output(ADDRESS_ID, "href"),
+        Output(ATTENTION_CHART_ID, "clickData"),
+        Input(ATTENTION_CHART_ID, "clickData"),
+        prevent_initial_call=True,
+    )
+
+    @app.callback(
+        Output(CLAUSE_TYPE_FILTER_ID, "value"),
+        Output(CONTRACT_FILTER_ID, "value"),
+        Output(RESULT_FILTER_ID, "value"),
+        Input(ADDRESS_ID, "search"),
+        Input(CLEAR_FILTERS_ID, "n_clicks"),
+    )
+    def set_filters(search: str | None, _clicks: int | None) -> tuple[str | None, ...]:
+        cleared = ctx.triggered_id == CLEAR_FILTERS_ID
+        filters = Filters() if cleared else read_link(search, clause_types)
+        if filters is None:
+            # An address without filters leaves those that the visitor has chosen.
+            raise PreventUpdate
+        return filters.clause_type, filters.contract_id, filters.result
+
     @app.callback(
         Output(ANSWER_LIST_ID, "filterModel"),
         Output(ANSWER_COUNT_ID, "children"),
         Input(CLAUSE_TYPE_FILTER_ID, "value"),
         Input(CONTRACT_FILTER_ID, "value"),
+        Input(RESULT_FILTER_ID, "value"),
         prevent_initial_call=True,
     )
     def filter_answers(
-        clause_type: str | None, contract_id: str | None
+        clause_type: str | None, contract_id: str | None, result: str | None
     ) -> tuple[dict[str, Any], str]:
-        shown = sum(
-            clause_type in (None, answer.clause_type) and contract_id in (None, answer.contract_id)
-            for answer in answers.values()
-        )
-        return filter_model(clause_type, contract_id), count_text(shown, len(answers))
+        filters = Filters(clause_type, contract_id, Result(result) if result else None)
+        shown = sum(filters.accept(answer) for answer in answers.values())
+        return filters.grid_model(), count_text(shown, len(answers))
 
     # One callback for the whole panel. With several, a new position could meet the old text.
     @app.callback(
@@ -82,6 +129,7 @@ def create_app(repository: PageRepository) -> Dash:
             "quote": Output(VIEWER_ID, "quote"),
             "label": Output(VIEWER_ID, "label"),
             "shown_contract": Output(SHOWN_CONTRACT_ID, "data"),
+            "shown_answer": Output(DECISION_BAR_ID, "answerId"),
         },
         inputs={
             "selected_rows": Input(ANSWER_LIST_ID, "selectedRows"),
@@ -117,6 +165,7 @@ def create_app(repository: PageRepository) -> Dash:
             "quote": None if passage is None else passage.text,
             "label": f"Text of {answer.contract_title}",
             "shown_contract": answer.contract_id,
+            "shown_answer": answer.answer_id,
         }
 
     return app
@@ -132,4 +181,5 @@ def _empty_panel(heading: str, detail: str) -> dict[str, Any]:
         "quote": None,
         "label": None,
         "shown_contract": None,
+        "shown_answer": None,
     }

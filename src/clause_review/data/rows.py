@@ -8,8 +8,9 @@ import duckdb
 
 from clause_review.data.repository import RepositoryError
 from clause_review.domain.answers import Answer, Passage
+from clause_review.domain.scoring import Question
 
-# For `str.format` with the two tables. Every source understands it.
+# For `str.format` with the two tables. Every source understands this SQL and the one below.
 # A left join, so an answer about a contract that is not there is noticed and not left out.
 # Parquet stores each column on its own, so this does not read the contract texts.
 LIST_ANSWERS = """
@@ -19,6 +20,11 @@ LIST_ANSWERS = """
     FROM {answers} AS answers
     LEFT JOIN {contracts} AS contracts USING (contract_id)
     ORDER BY answer_id
+"""
+# The passages of answers or labels, each with its question.
+LIST_PASSAGES = """
+    SELECT contract_id, clause_type, passages.start, passages.end, passages.text
+    FROM {table} AS passages
 """
 
 
@@ -89,6 +95,37 @@ def _parse_answer(
         confidence=confidence,
         passage=parse_passage(start, end, text),
     )
+
+
+def parse_passages(rows: Iterable[tuple[Any, ...]]) -> list[tuple[Question, Passage | None]]:
+    """Return the questions and passages in the rows of `LIST_PASSAGES`.
+
+    Raises:
+        ValueError: If a row has no question or an impossible passage. It gives the row's number.
+    """
+    passages = []
+    for number, (contract_id, clause_type, *passage) in enumerate(rows, start=1):
+        try:
+            if not contract_id or not clause_type:
+                raise ValueError("The contract or the clause type is missing.")
+            passages.append((Question(contract_id, clause_type), parse_passage(*passage)))
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"row {number}: {error}") from error
+    return passages
+
+
+def parse_labels(rows: Iterable[tuple[Any, ...]]) -> list[tuple[Question, Passage]]:
+    """Return the labels in the rows of `LIST_PASSAGES`. Unlike an answer, each has a passage.
+
+    Raises:
+        ValueError: If a row is not a possible label. It gives the row's number.
+    """
+    labels = []
+    for number, (question, passage) in enumerate(parse_passages(rows), start=1):
+        if passage is None:
+            raise ValueError(f"row {number}: a label needs a passage.")
+        labels.append((question, passage))
+    return labels
 
 
 def parse_passage(start: int | None, end: int | None, text: str | None) -> Passage | None:

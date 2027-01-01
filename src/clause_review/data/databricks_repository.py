@@ -12,8 +12,9 @@ from clause_review.data.databricks import (
     open_connection,
     without_secrets,
 )
-from clause_review.data.rows import LIST_ANSWERS, parse_answers
-from clause_review.domain.answers import Answer, Contract
+from clause_review.data.rows import LIST_ANSWERS, LIST_PASSAGES, parse_answers, parse_labels
+from clause_review.domain.answers import Answer, Contract, Passage
+from clause_review.domain.scoring import Question
 
 # How long one request over the network may take, and how long it is repeated after an error.
 REQUEST_SECONDS = 30
@@ -22,7 +23,7 @@ STATEMENT_SECONDS = 60
 
 
 class DatabricksRepository:
-    """A `ComparableRepository` over the tables `contracts` and `answers`.
+    """A `ComparableRepository` over the tables `contracts`, `answers` and `labels`.
 
     It opens one connection at the first read and keeps it, because connecting costs far more than
     reading. The threads take turns, because the connector does not allow them to share a
@@ -35,6 +36,7 @@ class DatabricksRepository:
         schema = f"`{settings.catalog}`.`{settings.schema}`"
         self._contracts = f"{schema}.`contracts`"
         self._answers = f"{schema}.`answers`"
+        self._labels = f"{schema}.`labels`"
         self._lock = Lock()
         self._connection: Connection | None = None
         self._cursor: Cursor | None = None
@@ -50,6 +52,18 @@ class DatabricksRepository:
             return parse_answers(rows)
         except ValueError as error:
             raise DatabricksError(f"{self._answers}, {error}") from error
+
+    def list_labels(self) -> list[tuple[Question, Passage]]:
+        """Return all passages the experts marked, with the question each one belongs to.
+
+        Raises:
+            DatabricksError: If the table cannot be read or a row is not a possible label.
+        """
+        rows = self._read(LIST_PASSAGES.format(table=self._labels))
+        try:
+            return parse_labels(rows)
+        except ValueError as error:
+            raise DatabricksError(f"{self._labels}, {error}") from error
 
     def get_contract(self, contract_id: str) -> Contract:
         """Return a contract with its full text.

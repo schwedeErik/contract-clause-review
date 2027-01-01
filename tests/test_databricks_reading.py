@@ -5,6 +5,7 @@
 
 import os
 import time
+from collections import Counter
 from collections.abc import Callable
 from functools import partial
 from importlib import import_module
@@ -38,8 +39,10 @@ def test_real_tables_hold_what_the_files_hold_and_answer_in_time() -> None:
 
     _, loading = timed(lambda: import_module("databricks.sql.client"))
     answers, connecting = timed(tables.list_answers)
+    labels = tables.list_labels()
     digests = tables.contract_digests()
     assert answers == files.list_answers()
+    assert Counter(labels) == Counter(files.list_labels())
     assert digests == files.contract_digests()
 
     from_tables, from_files = [], []
@@ -50,7 +53,10 @@ def test_real_tables_hold_what_the_files_hold_and_answer_in_time() -> None:
         from_files.append(seconds)
         assert contract == same_contract
 
-    print(f"{len(answers)} answers and {len(digests)} contracts are the same in both sources.")
+    print(
+        f"The same in both sources: {len(answers)} answers, {len(labels)} labels, "
+        f"{len(digests)} contracts"
+    )
     print(f"Loading the connector: {loading:.1f} s")
     print(f"Connecting and the first query: {connecting:.1f} s")
     for source, times in (("Databricks", from_tables), ("the files", from_files)):

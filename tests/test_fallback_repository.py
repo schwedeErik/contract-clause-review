@@ -1,7 +1,6 @@
 """Checks when the app reads from Databricks and when from the files."""
 
 import logging
-import shutil
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -70,22 +69,26 @@ def check(repository: FallbackRepository) -> Source:
     return repository.source()
 
 
-def other_data(folder: Path, copy: Path, column: str) -> Path:
-    """Copy the data, with one more character in the title or the text of one contract."""
-    shutil.copy(folder / "answers.parquet", copy)
-    with duckdb.connect() as connection:
-        connection.execute(
-            f"COPY (SELECT * REPLACE ({column} || if(contract_id = '{CONTRACT_ID}', '!', '') "
-            f"AS {column}) FROM read_parquet('{folder / 'contracts.parquet'}')) "
-            f"TO '{copy / 'contracts.parquet'}' (FORMAT parquet)"
-        )
+def other_data(folder: Path, copy: Path, file: str, change: str) -> Path:
+    """Copy the data, and select the rows of one file with a change."""
+    for name in ("contracts", "answers", "labels"):
+        source = f"read_parquet('{folder / name}.parquet')"
+        query = change.format(rows=source) if name == file else f"FROM {source}"
+        with duckdb.connect() as connection:
+            connection.execute(f"COPY ({query}) TO '{copy / name}.parquet' (FORMAT parquet)")
     return copy
+
+
+OTHER_TITLE = "SELECT * REPLACE (title || '!' AS title) FROM {rows}"
+OTHER_TEXT = "SELECT * REPLACE (text || '!' AS text) FROM {rows}"
+ONE_LESS = "FROM {rows} OFFSET 1"
 
 
 def test_nothing_is_asked_before_somebody_opens_the_page(
     repository: FallbackRepository, files: ParquetRepository, warehouse: FakeWarehouse
 ) -> None:
     assert repository.list_answers() == files.list_answers()
+    assert repository.list_labels() == files.list_labels()
     assert repository.source() is Source.STARTING
     assert warehouse.connections == []
 
@@ -241,7 +244,13 @@ def test_pause_grows_to_an_hour_until_a_visitor_got_an_answer(
 
 
 @pytest.mark.parametrize(
-    ("column", "reason"), [("title", "other answers"), ("text", "other contracts")]
+    ("file", "change", "reason"),
+    [
+        ("contracts", OTHER_TITLE, "other answers"),
+        ("answers", ONE_LESS, "other answers"),
+        ("labels", ONE_LESS, "other labels"),
+        ("contracts", OTHER_TEXT, "other contracts"),
+    ],
 )
 def test_databricks_with_other_data_is_not_used(
     repository: FallbackRepository,
@@ -249,10 +258,11 @@ def test_databricks_with_other_data_is_not_used(
     warehouse: FakeWarehouse,
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
-    column: str,
+    file: str,
+    change: str,
     reason: str,
 ) -> None:
-    warehouse.folder = other_data(warehouse.folder, tmp_path, column)
+    warehouse.folder = other_data(warehouse.folder, tmp_path, file, change)
 
     assert check(repository) is Source.COPY
 
@@ -268,7 +278,7 @@ def test_text_that_changes_after_the_check_is_never_shown(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     check(repository)
-    warehouse.folder = other_data(warehouse.folder, tmp_path, "text")
+    warehouse.folder = other_data(warehouse.folder, tmp_path, "contracts", OTHER_TEXT)
 
     assert repository.get_contract(CONTRACT_ID) == files.get_contract(CONTRACT_ID)
 

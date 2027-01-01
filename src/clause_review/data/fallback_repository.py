@@ -5,13 +5,15 @@
 
 import logging
 import time
+from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import Future
 from hashlib import sha256
 from threading import Lock, Thread
 
 from clause_review.data.repository import ComparableRepository, RepositoryError, Source
-from clause_review.domain.answers import Answer, Contract
+from clause_review.domain.answers import Answer, Contract, Passage
+from clause_review.domain.scoring import Question
 
 # How long a visitor waits for Databricks before the copy answers.
 PATIENCE_SECONDS = 3.0
@@ -48,7 +50,7 @@ class FallbackRepository:
             clock: Returns the time in seconds.
 
         Raises:
-            RepositoryError: If the copy cannot be read or an answer cannot be right.
+            RepositoryError: If the copy cannot be read or has content that cannot be right.
         """
         self._databricks = databricks
         self._copy = copy
@@ -56,6 +58,7 @@ class FallbackRepository:
         self._clock = clock
         # Here and not in the check: a process that ends while DuckDB runs in a daemon crashes.
         self._answers = copy.list_answers()
+        self._labels = copy.list_labels()
         self._digests = copy.contract_digests()
         self._lock = Lock()
         # The lock guards everything below.
@@ -67,6 +70,10 @@ class FallbackRepository:
     def list_answers(self) -> list[Answer]:
         """Return all answers of the copy. Databricks is only used if it holds the same ones."""
         return list(self._answers)
+
+    def list_labels(self) -> list[tuple[Question, Passage]]:
+        """Return all labels of the copy. Databricks is only used if it holds the same ones."""
+        return list(self._labels)
 
     def get_contract(self, contract_id: str) -> Contract:
         """Return a contract, from the copy if Databricks fails or takes too long.
@@ -110,15 +117,18 @@ class FallbackRepository:
         try:
             if self._databricks.list_answers() != self._answers:
                 raise RepositoryError("Databricks holds other answers than the files.")
+            # The labels have no order.
+            if Counter(self._databricks.list_labels()) != Counter(self._labels):
+                raise RepositoryError("Databricks holds other labels than the files.")
             if self._databricks.contract_digests() != self._digests:
                 raise RepositoryError("Databricks holds other contracts than the files.")
         except RepositoryError as error:
             self._use_copy(error)
             return
         with self._lock:
+            logger.info("Contracts are now read from Databricks.")
             self._checking = False
             self._source = Source.DATABRICKS
-        logger.info("Contracts are now read from Databricks.")
 
     def _read_from_databricks(self, contract_id: str) -> Contract:
         try:
@@ -135,12 +145,13 @@ class FallbackRepository:
             if self._source is Source.COPY:
                 # Somebody else was waiting at the same time and has already reported it.
                 return
-            self._source = Source.COPY
+            logger.warning(
+                "Contracts are read from the files for at least %.0f s. %s", self._pause, reason
+            )
+            self._next_check = self._clock() + self._pause
+            self._pause = min(2 * self._pause, LONGEST_PAUSE_SECONDS)
             self._checking = False
-            pause = self._pause
-            self._next_check = self._clock() + pause
-            self._pause = min(2 * pause, LONGEST_PAUSE_SECONDS)
-        logger.warning("Contracts are read from the files for at least %.0f s. %s", pause, reason)
+            self._source = Source.COPY
 
 
 def _within[T](seconds: float, call: Callable[[], T]) -> T:

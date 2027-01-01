@@ -22,6 +22,7 @@ from clause_review.domain.answers import Answer
 from clause_review.ui import source_line
 from clause_review.ui.answer_list import ANSWER_LIST_ID, answer_row
 from clause_review.ui.app import HEALTH_PATH, create_app
+from clause_review.ui.filters import REVIEW_PATH
 from clause_review.ui.layout import SHOWN_CONTRACT_ID, VIEWER_ID
 from clause_review.ui.source_line import SOURCE_ID, SOURCE_TEXTS, SOURCE_TIMER_ID
 from scripts.callback_request import callback_request
@@ -99,7 +100,7 @@ def test_line_follows_the_source_while_the_page_is_open(
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         page = browser.new_page(viewport={"width": 1280, "height": 800})
-        page.goto(url)
+        page.goto(f"{url}{REVIEW_PATH}")
         line = page.locator(f"#{SOURCE_ID}")
         expect(line).to_have_text(SOURCE_TEXTS[Source.STARTING])
 

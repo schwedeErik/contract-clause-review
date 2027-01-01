@@ -11,10 +11,12 @@ from databricks import sql
 
 from clause_review.data.databricks import Settings
 from clause_review.data.databricks_repository import DatabricksRepository
-from clause_review.data.parquet import write_contracts
+from clause_review.data.parquet import write_contracts, write_labels
 from clause_review.data.parquet_repository import ParquetRepository
 from clause_review.data.repository import ComparableRepository, RepositoryError
 from clause_review.domain.answers import Answer, Contract, Passage
+from clause_review.domain.labels import Label
+from clause_review.domain.scoring import Question
 from tests.fake_databricks import ENVIRONMENT, FakeWarehouse
 
 type Row = tuple[object, ...]
@@ -122,3 +124,40 @@ def test_several_threads_read_at_once(data_folder: Path, open_source: Open) -> N
         contract.text.startswith(f"INVENTED CONTRACT {number} ")
         for number, contract in enumerate(contracts, start=1)
     )
+
+
+def test_labels_come_with_their_question(tmp_path: Path, open_source: Open) -> None:
+    repository = open_source(write(tmp_path, [FOUND]))
+    passage = Passage("Governed by the laws of Ireland.", 2, 34)
+    write_labels(tmp_path / "labels.parquet", [Label("a", "Governing Law", passage)])
+
+    assert repository.list_labels() == [(Question("a", "Governing Law"), passage)]
+
+
+def test_missing_labels_are_reported(tmp_path: Path, open_source: Open) -> None:
+    repository = open_source(write(tmp_path, [FOUND]))
+
+    with pytest.raises(RepositoryError, match="labels"):
+        repository.list_labels()
+
+
+@pytest.mark.parametrize(
+    ("row", "problem"),
+    [
+        (("a", None, 2, 34, "Governed by the laws of Ireland."), "is missing"),
+        (("a", "Governing Law", None, None, None), "needs a passage"),
+    ],
+)
+def test_impossible_label_is_reported(
+    tmp_path: Path, open_source: Open, row: Row, problem: str
+) -> None:
+    with duckdb.connect() as connection:
+        connection.execute(
+            'CREATE TABLE labels (contract_id TEXT, clause_type TEXT, "start" BIGINT, '
+            '"end" BIGINT, "text" TEXT)'
+        )
+        connection.execute("INSERT INTO labels VALUES (?, ?, ?, ?, ?)", row)
+        connection.table("labels").write_parquet(str(tmp_path / "labels.parquet"))
+
+    with pytest.raises(RepositoryError, match=rf"labels.*row 1: .*{problem}"):
+        open_source(tmp_path).list_labels()
