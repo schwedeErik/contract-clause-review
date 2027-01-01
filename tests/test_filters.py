@@ -5,28 +5,44 @@ import pytest
 from clause_review.domain.answers import Answer
 from clause_review.ui.filters import Filters, Result, read_link, review_link
 
-CLAUSE_TYPES = {"Governing Law", "Cap On Liability"}
+CLAUSE_TYPES = ["Governing Law", "Cap On Liability"]
+CONTRACT_IDS = ["cuad-test-001", "a & b"]
 
 
 @pytest.mark.parametrize(
-    ("result", "clause_type"), list(product(Result, [None, "Governing Law", "Cap On Liability"]))
+    "filters",
+    [
+        Filters(*values)
+        for values in product([None, *CLAUSE_TYPES], [None, *CONTRACT_IDS], [None, *Result])
+        if any(values)
+    ],
 )
-def test_a_link_sets_the_filters_it_was_made_for(result: Result, clause_type: str | None) -> None:
-    path, _, query = review_link(result, clause_type).partition("?")
+def test_a_link_sets_the_filters_it_was_made_for(filters: Filters) -> None:
+    path, _, query = review_link(filters).partition("?")
 
     assert path == "/review"
-    assert read_link(f"?{query}", CLAUSE_TYPES) == Filters(clause_type=clause_type, result=result)
+    assert read_link(f"?{query}", CLAUSE_TYPES, CONTRACT_IDS) == filters
 
 
 @pytest.mark.parametrize(
-    "search", [None, "", "?", "?clause=Unknown", "?result=", "?result=<b>&clause=%00", "?other=1"]
+    "search",
+    [
+        None,
+        "",
+        "?",
+        "?clause=Unknown",
+        "?contract=Unknown",
+        "?result=",
+        "?result=<b>&clause=%00",
+        "?other=1",
+    ],
 )
 def test_an_address_without_a_known_filter_sets_none(search: str | None) -> None:
-    assert read_link(search, CLAUSE_TYPES) is None
+    assert read_link(search, CLAUSE_TYPES, CONTRACT_IDS) is None
 
 
 def test_an_unknown_value_does_not_disturb_the_other_filter() -> None:
-    filters = read_link("?clause=Governing+Law&result=wrong", CLAUSE_TYPES)
+    filters = read_link("?clause=Governing+Law&result=wrong", CLAUSE_TYPES, CONTRACT_IDS)
 
     assert filters == Filters(clause_type="Governing Law")
 

@@ -1,10 +1,10 @@
 """The look of all charts: fonts, colours and the style of each kind of mark.
 
-A chart is made with `new_chart` and takes its marks from `DOTS` or `BARS`. It decides what is
-shown and where, but sets no colour and no font of its own.
+A chart is made with `new_chart` and takes the look of its marks from here. It decides what is shown
+and where, but sets no colour and no font of its own.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import plotly.graph_objects as go
@@ -18,8 +18,9 @@ LIGHT = {
     "ink-soft": "#525a6b",
     "panel": "#ffffff",
     "line": "#d9dde6",
-    "found": "#2f55d4",
-    "not-found": "#b8480b",
+    "track": "#e9ecf2",
+    "found": "#2f5bea",
+    "not-found": "#e2562f",
     "reference": "#8b93a5",
 }
 DARK = {
@@ -27,8 +28,9 @@ DARK = {
     "ink-soft": "#a7aebd",
     "panel": "#1e222b",
     "line": "#353b48",
+    "track": "#2c323e",
     "found": "#6a8af5",
-    "not-found": "#dc7430",
+    "not-found": "#e9683f",
     "reference": "#6d768a",
 }
 # Charts are made in the light colours, and the browser replaces them in the dark mode.
@@ -36,77 +38,105 @@ IN_DARK_MODE = {LIGHT[name]: DARK[name] for name in LIGHT}
 
 INVISIBLE = "rgba(0, 0, 0, 0)"
 
-# By meaning. The symbols and patterns differ too, so nobody has to rely on the colour. Less opacity
-# would show better where dots overlap, but then the contrast on the panel is too low.
+# By meaning. The symbols differ too, so nobody has to rely on the colour. The edge in the colour of
+# the panel keeps dots apart that lie on top of each other.
 DOTS: dict[str, dict[str, Any]] = {
-    FOUND: {"color": LIGHT["found"], "symbol": "circle", "size": 7, "opacity": 0.8},
-    NOT_FOUND: {"color": LIGHT["not-found"], "symbol": "diamond", "size": 7, "opacity": 0.8},
-}
-BARS: dict[str, dict[str, Any]] = {
-    NOT_FOUND: {"color": LIGHT["not-found"]},
-    UNCERTAIN: {
-        "color": LIGHT["ink-soft"],
-        "pattern": {
-            "shape": "/",
-            "fillmode": "overlay",
-            "fgcolor": LIGHT["panel"],
-            "size": 6,
-            "solidity": 0.25,
-        },
+    FOUND: {
+        "color": LIGHT["found"],
+        "symbol": "circle",
+        "size": 8,
+        "line": {"color": LIGHT["panel"], "width": 1},
+    },
+    NOT_FOUND: {
+        "color": LIGHT["not-found"],
+        "symbol": "diamond",
+        "size": 7,
+        "line": {"color": LIGHT["panel"], "width": 1},
     },
 }
-# Behind other marks, to compare them with.
-REFERENCE: dict[str, Any] = {"color": LIGHT["reference"]}
+# Each kind has a column of its own with its name above, so the colour alone never has to say it.
+BARS: dict[str, dict[str, Any]] = {
+    NOT_FOUND: {"color": LIGHT["not-found"]},
+    UNCERTAIN: {"color": LIGHT["ink-soft"]},
+}
+# Behind other marks, to show how far they could reach.
+TRACK: dict[str, Any] = {"color": LIGHT["track"]}
+PALE_TRACK: dict[str, Any] = {"color": LIGHT["track"], "opacity": 0.55}
+# Takes the click for the marks around it.
+UNSEEN: dict[str, Any] = {"color": INVISIBLE}
+# To compare other marks with.
+REFERENCE: dict[str, Any] = {"color": LIGHT["reference"], "width": 2, "dash": "4px 5px"}
+# Across a lane of dots.
+MEDIAN: dict[str, Any] = {
+    "symbol": "line-ns",
+    "size": 15,
+    "line": {"color": LIGHT["ink"], "width": 3},
+}
+_SMALL = 13
+_SOFT = {"color": LIGHT["ink-soft"], "size": _SMALL}
+
+
+def line(name: str) -> dict[str, Any]:
+    """Return the line that connects the dots of a result."""
+    return {"color": DOTS[name]["color"], "width": 2.5}
+
+
+def area(name: str) -> dict[str, Any]:
+    """Return the look of a trace that fills the area around the line of a result."""
+    return {"fillcolor": DOTS[name]["color"], "opacity": 0.13, "line": {"width": 0}}
 
 
 def hollow(dot: dict[str, Any]) -> dict[str, Any]:
     """Return the dot without a filling. In all charts, that means weak evidence."""
-    return {**dot, "symbol": f"{dot['symbol']}-open"}
+    return {**dot, "color": LIGHT["panel"], "line": {"color": dot["color"], "width": 2}}
 
 
-FEW_ANSWERS = hollow({"color": LIGHT["ink-soft"], "symbol": "circle", "size": 7})
+def evidence(dot: dict[str, Any], weak: Sequence[bool]) -> dict[str, Any]:
+    """Return the look of several dots, hollow where the evidence is weak."""
+    looks = [hollow(dot) if is_weak else dot for is_weak in weak]
+    edges = [look["line"] for look in looks]
+    return {
+        **dot,
+        "color": [look["color"] for look in looks],
+        "line": {name: [edge[name] for edge in edges] for name in ("color", "width")},
+    }
+
 
 TEMPLATE = go.layout.Template(
     layout={
-        "font": {"family": FONT, "color": LIGHT["ink"], "size": 13},
+        "font": {"family": FONT, "color": LIGHT["ink"], "size": 14},
         "paper_bgcolor": LIGHT["panel"],
         "plot_bgcolor": LIGHT["panel"],
-        "barcornerradius": 3,
-        # The label does not take over the font from above.
+        "barcornerradius": 6,
+        "showlegend": False,
+        # The label does not take over the font from above. assets/style.css makes it round.
         "hoverlabel": {
-            "bgcolor": LIGHT["panel"],
+            "bgcolor": LIGHT["ink"],
             "bordercolor": LIGHT["ink"],
-            "font": {"family": FONT, "color": LIGHT["ink"], "size": 13},
+            "font": {"family": FONT, "color": LIGHT["panel"], "size": 14},
+            "align": "left",
+            "showarrow": False,
         },
-        "margin": {"l": 8, "r": 8, "t": 8, "b": 8},
+        "margin": {"l": 0, "r": 0, "t": 0, "b": 0},
         # Dragging and zooming would catch the finger of someone who scrolls the page.
         "dragmode": False,
-        "legend": {
-            "orientation": "h",
-            "x": 0,
-            "y": 1.02,
-            "yanchor": "bottom",
-            "itemclick": False,
-            "itemdoubleclick": False,
-        },
         "xaxis": {
             "gridcolor": LIGHT["line"],
             "zeroline": False,
             "fixedrange": True,
             "automargin": True,
-            "title": {"standoff": 15},
+            "tickfont": _SOFT,
+            "title": {"standoff": 12, "font": _SOFT},
         },
         "yaxis": {
             "gridcolor": LIGHT["line"],
             "zeroline": False,
             "fixedrange": True,
             "automargin": True,
-            "ticklabelstandoff": 6,
-            "title": {"standoff": 15},
+            "tickfont": _SOFT,
         },
     }
 )
-
 
 # Before the browser knows the mode. Plotly would draw white paper with axes without it.
 EMPTY_CHART: dict[str, Any] = {
@@ -123,3 +153,42 @@ EMPTY_CHART: dict[str, Any] = {
 def new_chart(traces: Sequence[Any]) -> go.Figure:
     """Return a figure with these traces in the look of all charts."""
     return go.Figure(traces, layout={"template": TEMPLATE})
+
+
+def name_rows(
+    figure: go.Figure, heights: Mapping[str, float], values: Mapping[str, str] | None = None
+) -> None:
+    """Write names at these heights, above their rows, and values at the right edge of the chart.
+
+    There, a long name has room on a small screen. Plotly can put the labels of an axis above their
+    rows too, but then it hides the grid behind them.
+    """
+    figure.update_yaxes(visible=False)
+    for name, height in heights.items():
+        _write(figure, name, x=0, xref="paper", y=height)
+    for name, value in (values or {}).items():
+        _write(figure, f"<b>{value}</b>", y=heights[name], **_right_edge(figure))
+
+
+def name_column(figure: go.Figure, name: str, axis: str) -> None:
+    """Write a name above the plot, where this horizontal axis starts."""
+    _write(figure, f"<b>{name}</b>", x=0, xref=f"{axis} domain", y=1, yref="paper", yshift=10)
+
+
+def name_values(figure: go.Figure, name: str) -> None:
+    """Write what the values of `name_rows` are, above them."""
+    _write(figure, name, y=1, yref="paper", font=_SOFT, **_right_edge(figure))
+
+
+def name_vertical_axis(figure: go.Figure, name: str) -> None:
+    """Write the name of the vertical axis above it. Beside it, the name would have to be turned."""
+    _write(figure, name, x=0, xref="paper", y=1, yref="paper", yshift=12, font=_SOFT)
+
+
+def _right_edge(figure: go.Figure) -> dict[str, Any]:
+    return {"x": 1, "xref": "paper", "xanchor": "right", "xshift": figure.layout.margin.r or 0}
+
+
+def _write(figure: go.Figure, text: str, **place: Any) -> None:
+    look = {"showarrow": False, "xanchor": "left", "yanchor": "bottom", "borderpad": 0}
+    figure.add_annotation({**look, "font": {"size": _SMALL}, **place}, text=text)

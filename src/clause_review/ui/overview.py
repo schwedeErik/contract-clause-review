@@ -1,6 +1,8 @@
 """The overview page: where the model finds nothing or is uncertain, and how often it is right."""
 
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from statistics import median
 
 from dash import dcc, html
 from dash.development.base_component import Component
@@ -8,23 +10,23 @@ from dash.development.base_component import Component
 from clause_review.domain.answers import Answer
 from clause_review.domain.calibration import SMALL_GROUP, ConfidenceGroup, group_by_confidence
 from clause_review.domain.scoring import Outcome, Question, tally
-from clause_review.domain.triage import UNCERTAIN_BELOW, count_by_clause_type
+from clause_review.domain.triage import UNCERTAIN_BELOW, count_by_clause_type, median_confidences
+from clause_review.ui.attention_chart import attention_chart
 from clause_review.ui.calibration_chart import calibration_chart
-from clause_review.ui.chart import (
-    attention_chart,
-    clause_types_by_confidence,
-    confidence_chart,
-)
-from clause_review.ui.filters import Result, review_link
+from clause_review.ui.confidence_chart import confidence_chart
+from clause_review.ui.filters import Filters, Result, review_link
 from clause_review.ui.mode import chart_in_both_modes
-from clause_review.ui.wording import FOUND, NOT_FOUND, UNCERTAIN, group_text
+from clause_review.ui.wording import FOUND, NOT_FOUND, UNCERTAIN, confidence_text, group_text
 
-ATTENTION_CHART_ID = "attention-chart"
+_ATTENTION_CHART_ID = "attention-chart"
 _CALIBRATION_CHART_ID = "calibration-chart"
 _CONFIDENCE_CHART_ID = "confidence-chart"
-CHART_IDS = (ATTENTION_CHART_ID, _CALIBRATION_CHART_ID, _CONFIDENCE_CHART_ID)
+CHART_IDS = (_ATTENTION_CHART_ID, _CALIBRATION_CHART_ID, _CONFIDENCE_CHART_ID)
+# The custom data of their marks is the link to the answers.
+CHARTS_WITH_LINKS = (_ATTENTION_CHART_ID, _CONFIDENCE_CHART_ID)
 
-_CHART_HEIGHT = "31rem"
+_HALF_WIDTH_CHART = "31rem"
+_FULL_WIDTH_CHART = "38rem"
 
 
 def overview(answers: Sequence[Answer], outcomes: Mapping[Question, Outcome]) -> list[Component]:
@@ -81,8 +83,11 @@ def _attention(answers: Sequence[Answer]) -> list[Component]:
             "other candidates in the contract together weigh more than the chosen one. "
             "“No clause found” can be right, because many contracts do not have every clause."
         ),
-        html.P("Select a bar, or a number in the table, to open these answers."),
-        chart_in_both_modes(attention_chart(answers), ATTENTION_CHART_ID, _CHART_HEIGHT),
+        html.P(
+            "The track behind a bar stands for all contracts. A click on a bar, or on a number in "
+            "the table, opens these answers."
+        ),
+        chart_in_both_modes(attention_chart(answers), _ATTENTION_CHART_ID, _HALF_WIDTH_CHART),
         _as_table(_table(answers)),
     ]
 
@@ -97,7 +102,7 @@ def _table(answers: Sequence[Answer]) -> Component:
     counts = count_by_clause_type(answers)
     rows = [
         _row(name, counts[name].not_found, counts[name].uncertain, clause_type=name)
-        for name in clause_types_by_confidence(answers)
+        for name in median_confidences(answers)
     ]
     total = _row(
         "All clauses",
@@ -116,7 +121,12 @@ def _row(name: str, not_found: int, uncertain: int, clause_type: str | None) -> 
             html.Th(name, scope="row"),
             *(
                 html.Td(
-                    dcc.Link(str(number), href=review_link(result, clause_type)) if number else "0"
+                    dcc.Link(
+                        str(number),
+                        href=review_link(Filters(clause_type=clause_type, result=result)),
+                    )
+                    if number
+                    else "0"
                 )
                 for result, number in numbers
             ),
@@ -138,13 +148,18 @@ def _calibration(
     return [
         html.H2("Confidence and right answers"),
         html.P(
-            "A dot is the share of right answers in a group with similar confidence, and its line "
-            "is the 95% interval: where the share may plausibly lie."
+            "A dot is the share of right answers in a group with similar confidence. The area "
+            "around the line is the 95% interval: where the share may plausibly lie."
         ),
-        html.P(
-            "If the confidence were the chance of being right, the dots would lie on the grey bars."
+        _legend(
+            {
+                "circle found": FOUND,
+                "diamond not-found": NOT_FOUND,
+                "circle few": f"Fewer than {SMALL_GROUP} answers",
+                "dashes": "If confidence were the chance of being right",
+            }
         ),
-        chart_in_both_modes(calibration_chart(by_result), _CALIBRATION_CHART_ID, _CHART_HEIGHT),
+        chart_in_both_modes(calibration_chart(by_result), _CALIBRATION_CHART_ID, _HALF_WIDTH_CHART),
         _as_table(
             _calibration_table(by_result),
             html.P(f"* Fewer than {SMALL_GROUP} answers, so the share is weak evidence."),
@@ -169,18 +184,8 @@ def _calibration_table(by_result: Mapping[str, Sequence[ConfidenceGroup]]) -> Co
         _share_text(sum(group.right for group in groups), sum(group.answers for group in groups))
         for groups in by_result.values()
     ]
-    head = [html.Th(name, scope="col") for name in ("Confidence", *by_result)]
-    return html.Table(
-        [
-            html.Caption("Right answers in each group"),
-            html.Thead(html.Tr(head)),
-            html.Tbody(
-                [
-                    html.Tr([html.Th(name, scope="row"), *(html.Td(text) for text in texts)])
-                    for name, *texts in [*rows, ("All", *total)]
-                ]
-            ),
-        ]
+    return _text_table(
+        "Right answers in each group", ("Confidence", *by_result), [*rows, ("All", *total)]
     )
 
 
@@ -192,9 +197,60 @@ def _confidence(answers: Sequence[Answer]) -> list[Component]:
     return [
         html.H2("Confidence by clause type"),
         html.P(
-            "Each mark is one answer. The confidence says how clearly the answer beat the other "
+            "Each dot is one answer, and a click opens it with its passage. "
+            "The confidence says how clearly the answer beat the other "
             "candidates in the same contract. It is not the chance that the answer is right. "
-            "On top are the clauses whose passages have the lowest median confidence."
+            "On top are the clauses whose passages have the lowest median confidence. In the "
+            f"left part of each track, below {UNCERTAIN_BELOW:.0%}, an answer is uncertain."
         ),
-        chart_in_both_modes(confidence_chart(answers), _CONFIDENCE_CHART_ID, _CHART_HEIGHT),
+        _legend(
+            {
+                "circle found": FOUND,
+                "diamond not-found": NOT_FOUND,
+                "upright": "Median of the clauses found",
+            }
+        ),
+        chart_in_both_modes(confidence_chart(answers), _CONFIDENCE_CHART_ID, _FULL_WIDTH_CHART),
+        _as_table(_confidence_table(answers)),
     ]
+
+
+def _confidence_table(answers: Sequence[Answer]) -> Component:
+    """Return the number of answers and their median confidence, for each dot lane of the chart."""
+    lanes: defaultdict[tuple[str, bool], list[float]] = defaultdict(list)
+    for answer in answers:
+        lanes[answer.clause_type, answer.passage is not None].append(answer.confidence)
+    rows = [
+        (name, *(_median_text(lanes[name, found]) for found in (True, False)))
+        for name in median_confidences(answers)
+    ]
+    return _text_table("Answers and their median confidence", ("Clause", FOUND, NOT_FOUND), rows)
+
+
+def _median_text(confidences: Sequence[float]) -> str:
+    if not confidences:
+        return "none"
+    return f"{len(confidences)}, median {confidence_text(median(confidences))}"
+
+
+def _legend(signs: Mapping[str, str]) -> Component:
+    """Return the words for the signs of a chart. The classes of a sign are in assets/style.css."""
+    return html.Ul(
+        [html.Li([html.Span(className=f"sign {sign}"), text]) for sign, text in signs.items()],
+        className="legend",
+    )
+
+
+def _text_table(caption: str, head: Sequence[str], rows: Sequence[Sequence[str]]) -> Component:
+    return html.Table(
+        [
+            html.Caption(caption),
+            html.Thead(html.Tr([html.Th(name, scope="col") for name in head])),
+            html.Tbody(
+                [
+                    html.Tr([html.Th(name, scope="row"), *(html.Td(text) for text in texts)])
+                    for name, *texts in rows
+                ]
+            ),
+        ]
+    )

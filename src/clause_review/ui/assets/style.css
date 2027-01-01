@@ -36,6 +36,10 @@
   --control: #7d8596;
   --link: #2547c8;
   --good: #17693a;
+  --track: #e9ecf2;
+  --found: #2f5bea;
+  --not-found: #e2562f;
+  --reference: #8b93a5;
   --bad: #b3261e;
 }
 
@@ -51,6 +55,10 @@
   --control: #747d90;
   --link: #9db3ff;
   --good: #6fd39a;
+  --track: #2c323e;
+  --found: #6a8af5;
+  --not-found: #e9683f;
+  --reference: #6d768a;
   --bad: #ff9a90;
 }
 
@@ -320,6 +328,76 @@ footer p {
 .result li .part {
   width: 1rem;
   height: 1rem;
+}
+
+/* The signs look like the marks of the charts. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 1rem 0 1.25rem;
+  padding: 0;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sign {
+  flex: none;
+  box-sizing: border-box;
+  width: 0.7rem;
+  height: 0.7rem;
+}
+
+.sign.circle {
+  border-radius: 50%;
+}
+
+.sign.diamond {
+  width: 0.55rem;
+  height: 0.55rem;
+  rotate: 45deg;
+}
+
+.sign.found {
+  background: var(--found);
+}
+
+.sign.not-found {
+  background: var(--not-found);
+}
+
+.sign.few {
+  border: 2px solid var(--ink-soft);
+}
+
+.sign.dashes {
+  width: 1.4rem;
+  height: 0;
+  border-top: 2px dashed var(--reference);
+}
+
+.sign.upright {
+  width: 3px;
+  height: 1rem;
+  background: var(--ink);
+}
+
+/* Every place in this chart belongs to a row that can be opened, and in the other one each dot. */
+#attention-chart .nsewdrag,
+#confidence-chart:has(.hovertext) .nsewdrag {
+  cursor: pointer;
+}
+
+/* Plotly draws a label with corners. A wide edge in the same colour, with round joints, hides them. */
+.hoverlayer .hovertext path {
+  stroke-linejoin: round;
+  stroke-width: 12px !important;
 }
 
 summary {

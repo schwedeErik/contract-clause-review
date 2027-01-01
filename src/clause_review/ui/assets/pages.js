@@ -19,10 +19,11 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
       return [path !== "/", path !== "/review"];
     },
 
-    // Follows the link of a bar. Forgets the click, so the same bar works again later.
-    follow(click) {
+    // Follows the link of a bar or a dot. Forgets the click, so the same mark works again later.
+    follow(...clicks) {
       const { no_update } = window.dash_clientside;
-      return click ? [click.points[0].customdata, null] : [no_update, no_update];
+      const link = clicks.find(Boolean)?.points[0].customdata;
+      return [link ?? no_update, ...clicks.map(() => null)];
     },
   },
 });

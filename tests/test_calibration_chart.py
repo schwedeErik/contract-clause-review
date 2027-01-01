@@ -2,14 +2,12 @@ from typing import Any
 
 from clause_review.domain.calibration import ConfidenceGroup
 from clause_review.ui.calibration_chart import calibration_chart
+from clause_review.ui.chart_template import TEMPLATE
 
 
 def traces() -> dict[str, Any]:
-    """Return the traces with data by name, and those for the legend with "legend: " before it."""
-    return {
-        ("legend: " if trace.x == (None,) else "") + trace.name: trace
-        for trace in calibration_chart(GROUPS).data
-    }
+    """Return the traces by name."""
+    return {trace.name: trace for trace in calibration_chart(GROUPS).data}
 
 
 GROUPS = {
@@ -21,45 +19,34 @@ GROUPS = {
 }
 
 
-def test_each_group_is_a_dot_at_its_share_in_the_row_of_its_confidence() -> None:
+def test_each_group_is_a_dot_at_its_share_in_the_middle_of_its_confidence() -> None:
     found, not_found = traces()["Clause found"], traces()["No clause found"]
-    axis = calibration_chart(GROUPS).layout.yaxis
 
-    assert list(axis.ticktext) == ["40% to 50%", "99% or more"]
-    assert (found.name, list(found.x)) == ("Clause found", [0.4, 0.8])
-    assert [round(y) for y in found.y] == [0, 1]
-    assert (not_found.name, list(not_found.x)) == ("No clause found", [0.99])
-    assert found.y[1] != not_found.y[0]
-    assert "4 of 10 right (40%)" in found.text[0]
+    assert list(found.x) == [0.45, 0.995]
+    assert list(found.y) == [0.4, 0.8]
+    assert list(not_found.y) == [0.99]
+    assert found.text[0].startswith("<b>4 of 10 right (40%)</b><br>Clause found")
+    assert "Confidence 40% to 50%" in found.text[0]
 
 
 def test_only_small_groups_are_hollow() -> None:
-    assert list(traces()["Clause found"].marker.symbol) == ["circle-open", "circle"]
-    assert list(traces()["No clause found"].marker.symbol) == ["diamond"]
+    found, not_found = traces()["Clause found"], traces()["No clause found"]
+    small, large = found.marker.color
+
+    assert small == TEMPLATE.layout.paper_bgcolor
+    assert large == found.line.color == found.marker.line.color[0]
+    assert list(not_found.marker.color) == [not_found.line.color]
 
 
-def test_legend_shows_a_filled_dot_for_each_result_and_a_hollow_one_for_few_answers() -> None:
-    # Plotly would take the symbol of the first group, which is often a small one.
-    symbols = {name: t.marker.symbol for name, t in traces().items() if name.startswith("legend: ")}
+def test_area_goes_along_the_lower_ends_of_the_intervals_and_back_along_the_upper_ones() -> None:
+    area = traces()["Clause found: 95% interval"]
+    (low, high), (next_low, next_high) = (group.interval for group in GROUPS["Clause found"])
 
-    assert symbols == {
-        "legend: Clause found": "circle",
-        "legend: No clause found": "diamond",
-        "legend: Fewer than 30 answers": "circle-open",
-    }
-    assert not traces()["Clause found"].showlegend
+    assert list(area.x) == [0.45, 0.995, 0.995, 0.45]
+    assert list(area.y) == [low, next_low, next_high, high]
 
 
-def test_lines_show_the_interval_around_the_share() -> None:
-    found = traces()["Clause found"]
-    low, high = GROUPS["Clause found"][0].interval
+def test_diagonal_shows_where_the_share_would_be_if_the_confidence_were_right() -> None:
+    diagonal, *_ = calibration_chart(GROUPS).data
 
-    assert found.x[0] - found.error_x.arrayminus[0] == low
-    assert found.x[0] + found.error_x.array[0] == high
-
-
-def test_bars_show_where_the_share_would_be_if_the_confidence_were_right() -> None:
-    reference, *_ = calibration_chart(GROUPS).data
-
-    assert list(reference.base) == [0.4, 0.99]
-    assert [round(width, 2) for width in reference.x] == [0.1, 0.01]
+    assert list(diagonal.x) == list(diagonal.y) == [0, 1]

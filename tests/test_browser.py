@@ -1,12 +1,13 @@
 """Follows the paths from the overview to the list, the passage and the decision in a browser."""
 
 from collections.abc import Iterator
+from itertools import combinations
 from threading import Thread
 from typing import Literal
 
 import pytest
 from axe_playwright_python.sync_playwright import Axe
-from playwright.sync_api import Browser, Page, Request, expect, sync_playwright
+from playwright.sync_api import Browser, FloatRect, Page, Request, expect, sync_playwright
 from werkzeug.serving import make_server
 
 from clause_review.data.parquet_repository import ParquetRepository
@@ -61,26 +62,52 @@ def count(answers: dict[str, Answer], clause_type: str, uncertain: bool) -> int:
     )
 
 
-def test_a_click_on_a_bar_shows_its_answers(
+def test_a_click_in_the_row_of_a_bar_shows_its_answers(
     browser: Browser, url: str, answers: dict[str, Answer]
 ) -> None:
     page = open_overview(browser, url)
-    # The second group of bars is "Uncertain", and the chart and the table have the same order.
+    # The chart and the table have the same order.
     clause_type = page.locator("tbody th").first.text_content() or ""
-    bar = page.locator("#attention-chart .trace.bars").nth(1).locator(".point path").first
+    # The second column is "Uncertain", and its track comes first.
+    track = page.locator("#attention-chart .subplot.x2y .trace.bars").first.locator("path").first
     shown = f"{count(answers, clause_type, uncertain=True)} of 816 answers"
 
     for _ in range(2):  # The same bar must work again after going back.
-        box = bar.bounding_box()
+        box = track.bounding_box()
         assert box is not None
-        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        # Far behind the end of the bar, because a short bar is hard to hit.
+        page.mouse.click(box["x"] + box["width"] * 0.9, box["y"] + box["height"] / 2)
         expect(page.get_by_text(shown)).to_be_visible()
         expect(page.locator("#clause-type-filter")).to_contain_text(clause_type)
         expect(page.locator("#result-filter")).to_contain_text("Uncertain, below 50%")
         expect(page).to_have_title("Review - Contract clause review")
         page.go_back()
         expect(page.locator("#review")).to_be_hidden()
-        expect(bar).to_be_visible()
+        expect(track).to_be_visible()
+
+
+def test_a_click_on_a_dot_opens_its_answer(
+    browser: Browser, url: str, answers: dict[str, Answer]
+) -> None:
+    page = open_overview(browser, url)
+    clause_type = page.locator("tbody th").first.text_content() or ""
+    lowest = min(
+        (a for a in answers.values() if a.clause_type == clause_type and a.passage is not None),
+        key=lambda answer: answer.confidence,
+    )
+    dot = page.locator("#confidence-chart .scatterlayer .points path").first
+    dot.scroll_into_view_if_needed()
+    box = dot.bounding_box()
+    assert box is not None
+    middle = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+    page.mouse.move(*middle)
+    label = page.locator("#confidence-chart .hovertext")
+    expect(label).to_contain_text(f"Confidence {lowest.confidence:.0%}")
+    page.mouse.click(*middle)
+
+    expect_shown(page, lowest)
+    expect(page.get_by_text("1 of 816 answers", exact=True)).to_be_visible()
 
 
 def test_keyboard_sets_a_filter_from_the_overview_and_clears_it(
@@ -157,6 +184,32 @@ def test_small_screen_has_no_sideways_scrolling_and_says_when_no_clause_was_foun
     assert page.evaluate("document.documentElement.scrollWidth") == 375
 
 
+@pytest.mark.parametrize("width", [375, 320])
+def test_no_text_of_a_chart_is_cut_off_or_covered_on_a_phone(
+    browser: Browser, url: str, width: int
+) -> None:
+    page = open_overview(browser, url, width)
+
+    for chart_id in ("attention-chart", "calibration-chart", "confidence-chart"):
+        chart = page.locator(f"#{chart_id}")
+        frame = chart.bounding_box()
+        texts = [text.bounding_box() for text in chart.locator(".annotation, .xtick text").all()]
+        boxes = [box for box in texts if box]
+        assert frame
+        assert boxes
+        for box in boxes:
+            assert frame["x"] - 1 <= box["x"]
+            assert box["x"] + box["width"] <= frame["x"] + frame["width"] + 1
+        for one, other in combinations(boxes, 2):
+            assert not overlap(one, other)
+
+
+def overlap(one: FloatRect, other: FloatRect) -> bool:
+    across = min(one["x"] + one["width"], other["x"] + other["width"]) - max(one["x"], other["x"])
+    down = min(one["y"] + one["height"], other["y"] + other["height"]) - max(one["y"], other["y"])
+    return across > 1 and down > 1
+
+
 def test_wide_screen_shows_the_list_and_the_contract_side_by_side_to_the_bottom(
     browser: Browser, url: str
 ) -> None:
@@ -175,7 +228,8 @@ def test_wide_screen_shows_the_list_and_the_contract_side_by_side_to_the_bottom(
 
 def test_page_starts_in_the_mode_of_the_system_and_follows_it(browser: Browser, url: str) -> None:
     page = open_overview(browser, url, mode="dark")
-    bar = page.locator("#attention-chart .bars path").first
+    # The first trace is the track.
+    bar = page.locator("#attention-chart .trace.bars").nth(1).locator("path").first
     switch = page.get_by_role("switch", name="Dark mode")
     expect(switch).to_be_checked()
     expect(page.locator("body")).to_have_css("background-color", rgb(page_colours("dark")["page"]))
