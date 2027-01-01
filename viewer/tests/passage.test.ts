@@ -5,23 +5,19 @@ const TEXT = "Term: ends on 1 May. Law: Ireland.";
 
 describe("findPassage", () => {
   it.each([
-    [14, 19, "Term: ends on ", "1 May", ". Law: Ireland."],
-    [0, 4, "", "Term", ": ends on 1 May. Law: Ireland."],
-    [26, 34, "Term: ends on 1 May. Law: ", "Ireland.", ""],
-  ])("cuts the text around %i to %i", (start, end, before, marked, after) => {
-    expect(findPassage(TEXT, start, end, marked)).toEqual({ kind: "found", before, marked, after });
+    [14, 19, "1 May"],
+    [0, 4, "Term"],
+    [26, 34, "Ireland."],
+  ])("finds the text from %i to %i", (start, end, quote) => {
+    expect(findPassage(TEXT, start, end, quote)).toEqual({ kind: "found", from: start, to: end });
   });
 
   it("counts a character outside the basic plane once, as Python does", () => {
     // In Python: text.index("1 May") == 11 and len("1 May 🏁") == 7.
     const text = "📄 Ends on: 1 May 🏁. 🇮🇪";
 
-    expect(findPassage(text, 11, 18)).toEqual({
-      kind: "found",
-      before: "📄 Ends on: ",
-      marked: "1 May 🏁",
-      after: ". 🇮🇪",
-    });
+    expect(findPassage(text, 11, 18, "1 May 🏁")).toEqual({ kind: "found", from: 12, to: 20 });
+    expect(text.slice(12, 20)).toBe("1 May 🏁");
   });
 
   it.each([

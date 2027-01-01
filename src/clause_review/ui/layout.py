@@ -43,15 +43,17 @@ def page(
             # Both pages are always there, so the review page keeps its selected answer. They are
             # hidden until the browser has read the address.
             html.Main(overview(answers, outcomes), id=OVERVIEW_ID, hidden=True, tabIndex=-1),
-            html.Main(_review(answers), id=REVIEW_ID, hidden=True, tabIndex=-1),
+            html.Main(_review(answers, outcomes), id=REVIEW_ID, hidden=True, tabIndex=-1),
             _footer(source),
         ],
     )
 
 
-def _review(answers: Sequence[Answer]) -> list[Component]:
+def _review(answers: Sequence[Answer], outcomes: Mapping[Question, Outcome]) -> list[Component]:
     return [
-        html.Section([html.H2("Answers"), *answer_list(answers)], className="panel answers"),
+        html.Section(
+            [html.H2("Answers"), *answer_list(answers, outcomes)], className="panel answers"
+        ),
         # A click on the panel gives it the focus, so the keys of the decision bar work there.
         html.Section(_passage(), id=PASSAGE_PANEL_ID, className="panel passage", tabIndex=-1),
     ]

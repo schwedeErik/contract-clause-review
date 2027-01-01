@@ -43,7 +43,8 @@ error rate over an incomplete set looks like a complete one.
 What the rule hides:
 
 - **Several labels.** One matching label is enough. With one answer per question, the model cannot
-  cover several labels, and the error rate does not show the ones it left out.
+  cover several labels, and the error rate does not show the ones it left out. The comparison on the
+  review page does.
 - **Order.** The same words in another order count as the same text.
 - **Meaning.** "May not assign" and "may assign" differ by one word. In a longer clause, an answer
   without the "not" is still right.

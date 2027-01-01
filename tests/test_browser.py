@@ -13,7 +13,7 @@ from werkzeug.serving import make_server
 
 from clause_review.data.parquet_repository import ParquetRepository
 from clause_review.domain.answers import Answer
-from clause_review.domain.scoring import Question, judge_all
+from clause_review.domain.scoring import Outcome, Question, judge_all, question_of
 from clause_review.ui.app import create_app
 from clause_review.ui.chart_template import DARK, LIGHT
 from tests.page_colours import page_colours
@@ -290,10 +290,63 @@ def test_keyboard_leads_from_the_filter_over_the_list_to_the_passage(
     expect(page.get_by_text(f"{second.contract_title}, confidence")).to_be_visible()
     expect(page.locator("mark")).to_have_text(second.passage.text)
     expect(page.locator("mark")).to_be_in_viewport()
-    # The buttons to accept, to reject and to go on, then the contract.
-    for _ in range(4):
+    # The buttons to accept, to reject and to go on, the switch, then the contract.
+    for _ in range(5):
         page.keyboard.press("Tab")
     expect(page.get_by_role("region", name=second.contract_title)).to_be_focused()
+
+
+def test_wrong_answers_from_the_overview_show_what_the_experts_marked(
+    browser: Browser, url: str, answers: dict[str, Answer], outcomes: dict[Question, Outcome]
+) -> None:
+    page = open_overview(browser, url)
+    wrong = [a for a in answers.values() if outcomes[question_of(a)] is Outcome.WRONG_PASSAGE]
+    lowest = min(wrong, key=lambda answer: answer.confidence)
+    assert lowest.passage is not None
+
+    page.get_by_role("link", name="marked the wrong passage").click()
+    expect(page.get_by_text(f"{len(wrong)} of 816 answers")).to_be_visible()
+    expect(page.locator("#result-filter")).to_contain_text("Wrong: other passage")
+    page.get_by_role("gridcell", name=lowest.clause_type).first.click()
+
+    expect_shown(page, lowest)
+    expect(page.get_by_text("Wrong: ").last).to_be_visible()
+    expect(page.locator("mark.model")).to_have_text(lowest.passage.text)
+    expect(page.locator("mark.model")).to_be_in_viewport()
+    page.get_by_role("button", name="Experts'").click()
+    expect(page.locator("mark.experts").first).to_be_in_viewport()
+    expect(page.locator("mark.experts").first).to_be_focused()
+
+    # It stays off for the next answers too.
+    page.get_by_role("switch", name="Compare with the experts").click()
+    expect(page.locator("mark.experts")).to_have_count(0)
+    page.get_by_role("button", name="Next").click()
+    expect(page.locator("#passage-detail")).not_to_contain_text(lowest.contract_title)
+    expect(page.locator("mark")).to_have_count(1)
+    expect(page.locator(".contract-viewer-label")).to_have_count(0)
+
+
+def test_keyboard_compares_a_missed_clause_with_the_experts(
+    browser: Browser, url: str, answers: dict[str, Answer], outcomes: dict[Question, Outcome]
+) -> None:
+    missed = next(a for a in answers.values() if outcomes[question_of(a)] is Outcome.MISSED_CLAUSE)
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    page.goto(f"{url}/review?clause={missed.clause_type}&contract={missed.contract_id}")
+    expect_shown(page, missed)
+    expect(page.get_by_text("The model marked no passage in this contract.")).to_be_visible()
+    expect(page.locator("mark")).to_have_count(0)
+
+    page.get_by_role("switch", name="Compare with the experts").focus()
+    page.keyboard.press("Space")
+
+    expect(page.get_by_text("Wrong: the model found nothing, but the experts")).to_be_visible()
+    expect(page.locator("mark.experts").first).to_be_in_viewport()
+    for key in ("Tab", "Enter"):
+        page.keyboard.press(key)
+    expect(page.locator("mark.experts").first).to_be_focused()
+    # The keys of the decision work from there too.
+    page.keyboard.press("r")
+    expect(page.get_by_text("Your decision: Rejected")).to_be_visible()
 
 
 def test_small_screen_has_no_sideways_scrolling_and_says_when_no_clause_was_found(
@@ -309,6 +362,8 @@ def test_small_screen_has_no_sideways_scrolling_and_says_when_no_clause_was_foun
     expect(page.locator("mark")).to_have_count(0)
     page.get_by_role("button", name="Accept").click()
     expect(page.get_by_text("Your decision: Accepted")).to_be_visible()
+    page.get_by_role("switch", name="Compare with the experts").click()
+    expect(page.locator(".contract-viewer-verdict")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth") == 375
 
 
@@ -416,6 +471,10 @@ def test_pages_pass_an_automated_accessibility_check(
     expect(review.locator("mark, .contract-viewer-message").first).to_be_visible()
     review.get_by_role("button", name="Accept").click()
     expect(review.get_by_text("Your decision: Accepted")).to_be_visible()
+    assert accessibility_problems(review) == []
+    review.goto(f"{url}/review?result=wrong-passage")
+    review.get_by_role("gridcell").first.click()
+    expect(review.locator("mark.experts").first).to_be_visible()
     assert accessibility_problems(review) == []
 
 

@@ -12,7 +12,14 @@ import pytest
 from clause_review.data.parquet_repository import ParquetRepository
 from clause_review.data.scoring_input import read_answers, read_labels
 from clause_review.domain.labels import CLAUSE_TYPES
-from clause_review.domain.scoring import Outcome, Question, judge_all, tally, tally_by_clause_type
+from clause_review.domain.scoring import (
+    Outcome,
+    Question,
+    judge_all,
+    passages_by_question,
+    tally,
+    tally_by_clause_type,
+)
 from clause_review.prepare_data import EXPECTED_CONTRACTS
 
 PROJECT = Path(__file__).parent.parent
@@ -97,6 +104,21 @@ def test_documents_say_how_many_errors_the_least_confident_answers_hold() -> Non
     assert f"A random quarter would hold about {random}." in readme
     _, total, first, random = quarter(["Cap On Liability"])
     assert f"holds {first} of {total} errors, and a random one about {random}." in readme
+
+
+def test_documents_say_how_many_wrong_passages_overlap_one_of_the_experts() -> None:
+    answers = read_answers(DATA_FOLDER / "answers.parquet")
+    labels = read_labels(DATA_FOLDER / "labels.parquet")
+    outcomes = judge_all(answers, labels)
+    marked = passages_by_question(labels)
+    results = (PROJECT / "docs" / "results.md").read_text(encoding="utf-8")
+
+    wrong = [(q, p) for q, p in answers if p and outcomes[q] is Outcome.WRONG_PASSAGE]
+    near = sum(any(passage.overlaps(label) for label in marked[q]) for q, passage in wrong)
+
+    assert near == 9
+    assert f"Nine of the {len(wrong)} wrong passages overlap" in results
+    assert f"The other {len(wrong) - near} are somewhere else" in results
 
 
 @pytest.mark.skipif(

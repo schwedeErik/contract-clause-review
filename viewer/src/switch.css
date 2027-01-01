@@ -1,0 +1,38 @@
+/* A switch: a button with role="switch". The page can set the colours. */
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: fit-content;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft, #525a6b);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.switch::after {
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0.1875rem;
+  padding-right: 1.3125rem;
+  border: 1px solid var(--control, #7d8596);
+  border-radius: 1rem;
+  background:
+    radial-gradient(circle closest-side, var(--ink, #14171f) 95%, transparent) 0.1875rem center /
+    1.125rem 1.125rem no-repeat;
+  content: "";
+}
+
+.switch[aria-checked="true"]::after {
+  background-position-x: calc(100% - 0.1875rem);
+}
+
+.switch:focus-visible {
+  outline: 3px solid var(--link, #2547c8);
+  outline-offset: 2px;
+}

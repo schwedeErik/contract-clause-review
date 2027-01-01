@@ -1,6 +1,6 @@
 """The list of all answers with its filters."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import TypedDict
 
 from dash import dcc, html
@@ -8,9 +8,18 @@ from dash.development.base_component import Component
 from dash_ag_grid import AgGrid
 
 from clause_review.domain.answers import Answer
+from clause_review.domain.scoring import Outcome, Question, question_of
 from clause_review.domain.triage import UNCERTAIN_BELOW
-from clause_review.ui.filters import Result
-from clause_review.ui.wording import NOT_FOUND, UNCERTAIN, confidence_text
+from clause_review.ui.filters import Result, compared_result
+from clause_review.ui.wording import (
+    FALSE_FIND,
+    MISSED_CLAUSE,
+    NOT_FOUND,
+    RIGHT,
+    UNCERTAIN,
+    WRONG_PASSAGE,
+    confidence_text,
+)
 from contract_viewer import DecisionProgress
 
 ANSWER_LIST_ID = "answer-list"
@@ -39,9 +48,10 @@ class AnswerRow(TypedDict):
     confidence: float
     confidence_text: str
     contract: str
+    compared: str
 
 
-def answer_row(answer: Answer) -> AnswerRow:
+def answer_row(answer: Answer, outcome: Outcome) -> AnswerRow:
     """Return the list row for an answer, with only the start of a long passage."""
     return AnswerRow(
         answer_id=answer.answer_id,
@@ -51,10 +61,11 @@ def answer_row(answer: Answer) -> AnswerRow:
         confidence=answer.confidence,
         confidence_text=confidence_text(answer.confidence),
         contract=answer.contract_title,
+        compared=compared_result(outcome),
     )
 
 
-def answer_list(answers: Sequence[Answer]) -> list[Component]:
+def answer_list(answers: Sequence[Answer], outcomes: Mapping[Question, Outcome]) -> list[Component]:
     """Return the progress, the filters and the list of answers, lowest confidence first."""
     contracts = {answer.contract_id: answer.contract_title for answer in answers}
     return [
@@ -75,6 +86,10 @@ def answer_list(answers: Sequence[Answer]) -> list[Component]:
                     {
                         Result.NOT_FOUND.value: NOT_FOUND,
                         Result.UNCERTAIN.value: f"{UNCERTAIN}, below {UNCERTAIN_BELOW:.0%}",
+                        Result.RIGHT.value: RIGHT,
+                        Result.FALSE_FIND.value: FALSE_FIND,
+                        Result.WRONG_PASSAGE.value: WRONG_PASSAGE,
+                        Result.MISSED_CLAUSE.value: MISSED_CLAUSE,
                     },
                 ),
             ],
@@ -89,7 +104,7 @@ def answer_list(answers: Sequence[Answer]) -> list[Component]:
         ),
         # The review planner narrows the list to the answers up to this confidence.
         dcc.Store(id=UP_TO_ID),
-        html.Div(_grid(answers), className="answer-list"),
+        html.Div(_grid(answers, outcomes), className="answer-list"),
     ]
 
 
@@ -125,10 +140,10 @@ def _filter(component_id: str, name: str, options: dict[str, str]) -> Component:
     )
 
 
-def _grid(answers: Sequence[Answer]) -> Component:
+def _grid(answers: Sequence[Answer], outcomes: Mapping[Question, Outcome]) -> Component:
     grid: Component = AgGrid(
         id=ANSWER_LIST_ID,
-        rowData=[answer_row(answer) for answer in answers],
+        rowData=[answer_row(answer, outcomes[question_of(answer)]) for answer in answers],
         getRowId="params.data.answer_id",
         defaultColDef={"suppressHeaderFilterButton": True, "suppressHeaderMenuButton": True},
         columnDefs=[
@@ -164,6 +179,7 @@ def _grid(answers: Sequence[Answer]) -> Component:
             {"field": "contract", "headerName": "Contract", "flex": 2, "minWidth": 130},
             # Two contracts could have the same title, so the filter needs the id.
             {"field": "contract_id", "filter": "agTextColumnFilter", "hide": True},
+            {"field": "compared", "filter": "agTextColumnFilter", "hide": True},
         ],
         dashGridOptions={
             "rowSelection": {

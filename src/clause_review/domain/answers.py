@@ -23,6 +23,10 @@ class Passage:
                 f"Position {self.start}-{self.end} does not fit {len(self.text)} characters."
             )
 
+    def overlaps(self, other: "Passage") -> bool:
+        """Return whether the two have a character of the same contract in common."""
+        return self.start < other.end and other.start < self.end
+
 
 @dataclass(frozen=True, slots=True)
 class Contract:

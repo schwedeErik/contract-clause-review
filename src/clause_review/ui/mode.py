@@ -24,7 +24,7 @@ def mode_switch() -> list[Component]:
         html.Button(
             "Dark mode",
             id=MODE_SWITCH_ID,
-            className="mode-switch",
+            className="switch mode-switch",
             type="button",
             role="switch",
             **state,

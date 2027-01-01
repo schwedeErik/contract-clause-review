@@ -158,35 +158,9 @@ nav a[aria-current] {
   color: var(--on-mark);
 }
 
+/* The look of the switch comes from viewer/src/switch.css. */
 .mode-switch {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 2.75rem;
   margin-left: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink-soft);
-  font: inherit;
-  font-size: 0.9375rem;
-  cursor: pointer;
-}
-
-.mode-switch::after {
-  width: 1.125rem;
-  height: 1.125rem;
-  padding: 0.1875rem;
-  padding-right: 1.3125rem;
-  border: 1px solid var(--control);
-  border-radius: 1rem;
-  background: radial-gradient(circle closest-side, var(--ink) 95%, transparent) 0.1875rem center /
-    1.125rem 1.125rem no-repeat;
-  content: "";
-}
-
-.mode-switch[aria-checked="true"]::after {
-  background-position-x: calc(100% - 0.1875rem);
 }
 
 /* Both pages */
@@ -323,6 +297,17 @@ footer p {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+/* Four blue links would be louder than the result above them. */
+.result li a {
+  color: inherit;
+  text-decoration-color: var(--control);
+}
+
+.result li a:hover {
+  color: var(--link);
+  text-decoration-color: currentcolor;
 }
 
 .result li .part {
@@ -489,7 +474,8 @@ td a {
 .filters {
   display: grid;
   gap: 0.6rem 0.75rem;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* The results have the longer names. */
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
 }
 
 .filters > div > label {
@@ -612,5 +598,16 @@ button#clear-filters:hover {
 
   footer {
     padding-inline: 1rem;
+  }
+}
+
+/* Side by side, the names of the filters' choices would be cut off. */
+@media (max-width: 30rem) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filters > div:nth-child(2) {
+    grid-row: auto;
   }
 }

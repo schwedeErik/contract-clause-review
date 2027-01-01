@@ -36,6 +36,84 @@
 
 .contract-viewer-text mark {
   padding: 0.12em 0;
+  background: none;
+  color: inherit;
+}
+
+.contract-viewer-text mark.model {
   background: var(--mark, #ffd93b);
   color: var(--on-mark, #1c1a10);
+}
+
+/* A line and not a second colour, so both can mark the same words, and nobody has to tell two
+   colours apart. */
+.contract-viewer-text mark.experts {
+  text-decoration: underline 0.14em;
+  text-underline-offset: 0.24em;
+}
+
+.contract-viewer-text mark:focus-visible {
+  outline: 3px solid var(--link, #2547c8);
+  outline-offset: 2px;
+}
+
+/* Not a part of the contract, so it is not copied with it. */
+.contract-viewer-label {
+  white-space: nowrap;
+  user-select: none;
+}
+
+.contract-viewer-label > span {
+  padding: 0.2em 0.45em;
+  border-radius: 0.3em;
+  background: var(--ink, #14171f);
+  color: var(--panel, #ffffff);
+  font-family: var(--font, system-ui, sans-serif);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.contract-viewer-label > .model {
+  background: var(--mark, #ffd93b);
+  color: var(--on-mark, #1c1a10);
+}
+
+.contract-viewer-comparison {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.contract-viewer-verdict {
+  margin: 0.5rem 0 0.75rem;
+  font-weight: 600;
+}
+
+.contract-viewer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.contract-viewer-buttons button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--control, #7d8596);
+  border-radius: 0.5rem;
+  background: var(--panel, #ffffff);
+  color: var(--ink, #14171f);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.contract-viewer-buttons button:hover {
+  background: var(--raised, #f4f6f9);
+}
+
+.contract-viewer-buttons button:focus-visible {
+  outline: 3px solid var(--link, #2547c8);
+  outline-offset: 2px;
 }

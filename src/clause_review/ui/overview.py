@@ -9,7 +9,7 @@ from dash.development.base_component import Component
 
 from clause_review.domain.answers import Answer
 from clause_review.domain.calibration import SMALL_GROUP, ConfidenceGroup, group_by_confidence
-from clause_review.domain.scoring import Outcome, Question, tally
+from clause_review.domain.scoring import Outcome, Question, question_of, tally
 from clause_review.domain.triage import UNCERTAIN_BELOW, count_by_clause_type, median_confidences
 from clause_review.ui.attention_chart import attention_chart
 from clause_review.ui.calibration_chart import calibration_chart
@@ -49,13 +49,13 @@ def _result(outcomes: Mapping[Question, Outcome]) -> list[Component]:
     clause_types = {question.clause_type for question in outcomes}
     contracts = {question.contract_id for question in outcomes}
     parts = {
-        "right": (counted.answers - counted.errors, "right"),
-        "false-find": (counted.counts[Outcome.FALSE_FIND], "found a clause that is not there"),
-        "wrong-passage": (counted.counts[Outcome.WRONG_PASSAGE], "marked the wrong passage"),
-        "missed-clause": (counted.counts[Outcome.MISSED_CLAUSE], "missed a clause"),
+        Result.RIGHT: (counted.answers - counted.errors, "right"),
+        Result.FALSE_FIND: (counted.counts[Outcome.FALSE_FIND], "found a clause that is not there"),
+        Result.WRONG_PASSAGE: (counted.counts[Outcome.WRONG_PASSAGE], "marked the wrong passage"),
+        Result.MISSED_CLAUSE: (counted.counts[Outcome.MISSED_CLAUSE], "missed a clause"),
     }
     return [
-        html.H2(f"The model is right in {parts['right'][0]} of {counted.answers} answers"),
+        html.H2(f"The model is right in {parts[Result.RIGHT][0]} of {counted.answers} answers"),
         html.P(
             f"It looked for {len(clause_types)} clause types in {len(contracts)} real, public "
             "contracts. Legal experts marked the same contracts, so each answer can be compared "
@@ -64,26 +64,32 @@ def _result(outcomes: Mapping[Question, Outcome]) -> list[Component]:
         # The list below says the same in words.
         html.Div(
             [
-                html.Div(className=f"part {name}", style={"flexGrow": number})
-                for name, (number, _) in parts.items()
+                html.Div(className=f"part {result}", style={"flexGrow": number})
+                for result, (number, _) in parts.items()
                 if number
             ],
             className="parts",
         ),
         html.Ul(
             [
-                html.Li([html.Span(className=f"part {name}"), html.Strong(number), f" {text}"])
-                for name, (number, text) in parts.items()
+                html.Li([html.Span(className=f"part {result}"), _count_link(result, number, text)])
+                for result, (number, text) in parts.items()
             ]
         ),
     ]
+
+
+def _count_link(result: Result, number: int, text: str) -> Component:
+    """Return the number of answers of one kind, as a link to them if there are any."""
+    words: list[Component | str] = [html.Strong(number), f" {text}"]
+    return dcc.Link(words, href=review_link(Filters(result=result))) if number else html.Span(words)
 
 
 def _planner(answers: Sequence[Answer], outcomes: Mapping[Question, Outcome]) -> list[Component]:
     """Return the panel that says how many errors a person finds who checks some answers."""
     confidences: defaultdict[tuple[str, bool], list[float]] = defaultdict(list)
     for answer in answers:
-        is_right = outcomes[Question(answer.contract_id, answer.clause_type)].is_right
+        is_right = outcomes[question_of(answer)].is_right
         confidences[answer.clause_type, is_right].append(answer.confidence)
     clauses = [
         ReviewPlanner.Clauses(
@@ -161,7 +167,7 @@ def _calibration(
 ) -> list[Component]:
     def groups(found: bool) -> list[ConfidenceGroup]:
         return group_by_confidence(
-            (answer.confidence, outcomes[Question(answer.contract_id, answer.clause_type)].is_right)
+            (answer.confidence, outcomes[question_of(answer)].is_right)
             for answer in answers
             if (answer.passage is not None) is found
         )

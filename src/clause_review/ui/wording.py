@@ -3,6 +3,10 @@
 FOUND = "Clause found"
 NOT_FOUND = "No clause found"
 UNCERTAIN = "Uncertain"
+RIGHT = "Right"
+FALSE_FIND = "Wrong: clause not there"
+WRONG_PASSAGE = "Wrong: other passage"
+MISSED_CLAUSE = "Wrong: clause missed"
 
 
 def group_text(lowest: float, highest: float) -> str:
