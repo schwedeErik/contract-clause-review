@@ -17,6 +17,7 @@ from clause_review.ui.answer_list import (
     CONTRACT_FILTER_ID,
     RESULT_FILTER_ID,
     AnswerRow,
+    answer_row,
     count_text,
 )
 from clause_review.ui.filters import Filters, Result, read_link
@@ -34,7 +35,7 @@ from clause_review.ui.layout import (
     page,
 )
 from clause_review.ui.mode import MODE_SCRIPT, follow_mode
-from clause_review.ui.overview import ATTENTION_CHART_ID, CHART_IDS
+from clause_review.ui.overview import CHART_IDS, CHARTS_WITH_LINKS
 from clause_review.ui.source_line import keep_source_line_right
 from clause_review.ui.wording import confidence_text
 
@@ -81,6 +82,7 @@ def create_app(repository: PageRepository) -> Dash:
         keep_source_line_right(app, repository, Input(SHOWN_CONTRACT_ID, "data"))
 
     clause_types = {answer.clause_type for answer in answers.values()}
+    contract_ids = {answer.contract_id for answer in answers.values()}
 
     app.clientside_callback(  # type: ignore[no-untyped-call]  # Dash ships it without types.
         ClientsideFunction("pages", "show"),
@@ -91,8 +93,8 @@ def create_app(repository: PageRepository) -> Dash:
     app.clientside_callback(  # type: ignore[no-untyped-call]  # Dash ships it without types.
         ClientsideFunction("pages", "follow"),
         Output(ADDRESS_ID, "href"),
-        Output(ATTENTION_CHART_ID, "clickData"),
-        Input(ATTENTION_CHART_ID, "clickData"),
+        *(Output(chart_id, "clickData") for chart_id in CHARTS_WITH_LINKS),
+        *(Input(chart_id, "clickData") for chart_id in CHARTS_WITH_LINKS),
         prevent_initial_call=True,
     )
 
@@ -105,7 +107,7 @@ def create_app(repository: PageRepository) -> Dash:
     )
     def set_filters(search: str | None, _clicks: int | None) -> tuple[str | None, ...]:
         cleared = ctx.triggered_id == CLEAR_FILTERS_ID
-        filters = Filters() if cleared else read_link(search, clause_types)
+        filters = Filters() if cleared else read_link(search, clause_types, contract_ids)
         if filters is None:
             # An address without filters leaves those that the visitor has chosen.
             raise PreventUpdate
@@ -114,6 +116,7 @@ def create_app(repository: PageRepository) -> Dash:
     @app.callback(
         Output(ANSWER_LIST_ID, "filterModel"),
         Output(ANSWER_COUNT_ID, "children"),
+        Output(ANSWER_LIST_ID, "selectedRows"),
         Input(CLAUSE_TYPE_FILTER_ID, "value"),
         Input(CONTRACT_FILTER_ID, "value"),
         Input(RESULT_FILTER_ID, "value"),
@@ -121,10 +124,12 @@ def create_app(repository: PageRepository) -> Dash:
     )
     def filter_answers(
         clause_type: str | None, contract_id: str | None, result: str | None
-    ) -> tuple[dict[str, Any], str]:
+    ) -> tuple[dict[str, Any], str, Any]:
         filters = Filters(clause_type, contract_id, Result(result) if result else None)
-        shown = sum(filters.accept(answer) for answer in answers.values())
-        return filters.grid_model(), count_text(shown, len(answers))
+        shown = [answer for answer in answers.values() if filters.accept(answer)]
+        # With a single answer, there is nothing to choose, so it opens by itself.
+        selected = [answer_row(shown[0])] if len(shown) == 1 else no_update
+        return filters.grid_model(), count_text(len(shown), len(answers)), selected
 
     # One callback for the whole panel. With several, a new position could meet the old text.
     @app.callback(

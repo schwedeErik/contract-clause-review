@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 (2027-01-01)
+
+- **New charts.** They need no grid, no hatching and no legend by Plotly to be read. Bars stand on a
+  track for all contracts, the share of right answers is a line with a soft area for its interval,
+  and each clause type shows its median confidence.
+- **From a dot to its source.** A click on a dot opens this answer with its marked passage. If the
+  filters leave only one answer, it opens by itself.
+- **Easier to hit and to read.** The whole row of a bar can be clicked. No text of a chart is cut off
+  down to a width of 320 pixels. The third chart has a table too.
+
 ## 1.1.0 (2027-01-01)
 
 - **A new look.** The list and the contract fill the window side by side, and each one scrolls by

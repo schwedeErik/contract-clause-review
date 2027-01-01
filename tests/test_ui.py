@@ -251,6 +251,25 @@ def test_filters_narrow_the_list_and_say_how_many_answers_are_left(
     assert update[ANSWER_COUNT_ID]["children"] == count
 
 
+def test_an_answer_opens_by_itself_if_the_filters_leave_only_this_one(
+    app: Dash, answers: dict[str, Answer]
+) -> None:
+    only = next(iter(answers.values()))
+    filters = {
+        f"{CLAUSE_TYPE_FILTER_ID}.value": only.clause_type,
+        f"{CONTRACT_FILTER_ID}.value": only.contract_id,
+        f"{RESULT_FILTER_ID}.value": None,
+    }
+
+    update = send(app, f"{ANSWER_LIST_ID}.filterModel", filters)
+    assert update[ANSWER_LIST_ID]["selectedRows"] == [answer_row(only)]
+
+    # With several answers, the visitor chooses, and an open one stays open.
+    filters[f"{CONTRACT_FILTER_ID}.value"] = None
+    update = send(app, f"{ANSWER_LIST_ID}.filterModel", filters)
+    assert "selectedRows" not in update[ANSWER_LIST_ID]
+
+
 def test_list_gets_only_the_start_of_a_long_passage(answers: dict[str, Answer]) -> None:
     answer = answers["invented-002-3"]
     assert answer.passage is not None

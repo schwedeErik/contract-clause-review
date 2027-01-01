@@ -14,8 +14,11 @@ often the model is right.
 
 ![The overview in the light mode: how many answers are right, which ones found no clause or are uncertain, and the confidence against right answers](docs/images/overview.jpg)
 
+![A chart in the dark mode with one dot per answer: the confidence of each clause type, its median, and the label of one answer](docs/images/confidence.jpg)
+
 - **Overview** shows how often the model is right, and where it found nothing or is uncertain. A
-  click on a bar or a number opens these answers in the list.
+  click on a bar opens its answers in the list, and a click on a dot opens one answer with its
+  passage. Each chart has a table with its numbers.
 - **Review** lists all answers, the lowest confidence first. Beside the list is the contract, with the
   source passage marked and in view. Each answer can be accepted or rejected.
 - **Light and dark mode:** the app starts in the mode of the system, and a switch changes it.
@@ -96,7 +99,7 @@ flowchart TB
 |---|---|
 | `src/clause_review/domain` | Contracts, answers and rules. Imports no framework. |
 | `src/clause_review/data` | Reads and writes contracts, answers and expert labels. |
-| `src/clause_review/ui` | The Dash pages. All charts share `chart_template.py`, which has the colours for both modes. |
+| `src/clause_review/ui` | The Dash pages. All charts share the Plotly template in `chart_template.py`, which has the colours for both modes. |
 | `src/clause_review/model` | Reads the published model and runs it. Not used by the app. |
 | `viewer` | The contract viewer and the visitor's decisions, in React and TypeScript, with their tests. |
 | `src/contract_viewer` | Both as Dash uses them from Python. Built from `viewer`. |

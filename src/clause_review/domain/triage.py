@@ -1,7 +1,9 @@
 """Which answers deserve a closer look, and how many of them there are per clause type."""
 
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
+from statistics import median
 
 from clause_review.domain.answers import Answer
 
@@ -33,3 +35,18 @@ def count_by_clause_type(answers: Iterable[Answer]) -> dict[str, Counts]:
             uncertain=before.uncertain + is_uncertain(answer),
         )
     return counts
+
+
+def median_confidences(answers: Iterable[Answer]) -> dict[str, float | None]:
+    """Return the median confidence of the passages of each clause type, the lowest one first.
+
+    "No clause found" does not count, because its confidence and that of a passage do not compare
+    well. Clause types without any passage have no median and come last.
+    """
+    confidences: defaultdict[str, list[float]] = defaultdict(list)
+    for answer in answers:
+        found = confidences[answer.clause_type]
+        if answer.passage is not None:
+            found.append(answer.confidence)
+    medians = {name: median(found) if found else None for name, found in confidences.items()}
+    return dict(sorted(medians.items(), key=lambda item: (item[1] is None, item[1] or 0, item[0])))

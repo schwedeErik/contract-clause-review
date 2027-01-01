@@ -14,13 +14,16 @@ from clause_review.ui.chart_template import (
     BARS,
     DARK,
     DOTS,
-    FEW_ANSWERS,
     FONT,
     IN_DARK_MODE,
     LIGHT,
+    MEDIAN,
     REFERENCE,
     TEMPLATE,
+    TRACK,
+    area,
     hollow,
+    line,
     new_chart,
 )
 from clause_review.ui.contrast import blend, contrast_ratio
@@ -47,21 +50,41 @@ def test_text_can_be_read(colours: dict[str, str]) -> None:
         (layout.font.color, layout.paper_bgcolor),
         (layout.font.color, layout.plot_bgcolor),
         (layout.hoverlabel.font.color, layout.hoverlabel.bgcolor),
+        (layout.xaxis.tickfont.color, layout.paper_bgcolor),
+        (layout.yaxis.tickfont.color, layout.paper_bgcolor),
+        (layout.xaxis.title.font.color, layout.paper_bgcolor),
     ]:
         shown = colours.get(text, text), colours.get(background, background)
         assert contrast_ratio(*shown) >= 4.5
 
 
 @pytest.mark.parametrize("colours", MODES)
-@pytest.mark.parametrize("mark", [*DOTS.values(), *BARS.values(), REFERENCE, FEW_ANSWERS])
-def test_marks_can_be_seen(mark: dict[str, Any], colours: dict[str, str]) -> None:
-    colour, panel = (colours.get(name, name) for name in (mark["color"], LIGHT["panel"]))
+@pytest.mark.parametrize("background", [LIGHT["panel"], TRACK["color"]], ids=["panel", "track"])
+@pytest.mark.parametrize("mark", [*DOTS.values(), *BARS.values(), MEDIAN["line"]])
+def test_marks_can_be_seen(mark: dict[str, Any], background: str, colours: dict[str, str]) -> None:
+    shown = [colours.get(name, name) for name in (mark["color"], background)]
 
-    assert contrast_ratio(blend(colour, mark.get("opacity", 1), panel), panel) >= 3
+    assert contrast_ratio(*shown) >= 3
+
+
+@pytest.mark.parametrize("colours", MODES)
+def test_lines_can_be_seen_through_the_areas_behind_them(colours: dict[str, str]) -> None:
+    panel = colours.get(LIGHT["panel"], LIGHT["panel"])
+    backgrounds = [panel]
+    for name in DOTS:
+        look = area(name)
+        front = colours.get(look["fillcolor"], look["fillcolor"])
+        backgrounds.append(blend(front, look["opacity"], panel))
+
+    for name in DOTS:
+        front = colours.get(line(name)["color"], line(name)["color"])
+        assert min(contrast_ratio(front, back) for back in backgrounds) >= 3
+    reference = colours.get(REFERENCE["color"], REFERENCE["color"])
+    assert contrast_ratio(reference, panel) >= 3
 
 
 def test_every_colour_of_a_chart_has_one_for_the_dark_mode() -> None:
-    marks = [*DOTS.values(), *BARS.values(), REFERENCE, FEW_ANSWERS]
+    marks = [*DOTS.values(), *BARS.values(), TRACK, REFERENCE, MEDIAN, *map(area, DOTS)]
     used = re.findall(r"#[0-9a-f]{6}", json.dumps([TEMPLATE.to_plotly_json(), marks]))
 
     assert used
@@ -70,32 +93,24 @@ def test_every_colour_of_a_chart_has_one_for_the_dark_mode() -> None:
     assert len(IN_DARK_MODE) == len(LIGHT) == len(DARK)
 
 
-@pytest.mark.parametrize("mark", [mark for mark in BARS.values() if "pattern" in mark])
-def test_a_pattern_lies_on_the_colour_of_its_bar(mark: dict[str, Any]) -> None:
-    # Otherwise Plotly draws only the lines of the pattern, and white lines cannot be seen.
-    assert mark["pattern"].get("fillmode") == "overlay"
+def test_dots_differ_in_more_than_their_colour() -> None:
+    # Bars have a column of their own for each kind, with its name above.
+    assert len({dot["symbol"] for dot in DOTS.values()}) == len(DOTS)
 
 
-@pytest.mark.parametrize("marks", [DOTS, BARS])
-def test_marks_differ_in_more_than_their_colour(marks: dict[str, dict[str, Any]]) -> None:
-    without_colour = [{**mark, "color": None} for mark in marks.values()]
+def test_weak_evidence_is_hollow() -> None:
+    dot = DOTS["Clause found"]
 
-    assert all(without_colour.count(mark) == 1 for mark in without_colour)
-
-
-def test_only_weak_evidence_is_hollow() -> None:
-    assert not any(dot["symbol"].endswith("-open") for dot in DOTS.values())
-    assert hollow(DOTS["Clause found"])["symbol"] == "circle-open"
-    assert FEW_ANSWERS["symbol"] == "circle-open"
+    assert hollow(dot)["color"] == TEMPLATE.layout.paper_bgcolor
+    assert hollow(dot)["line"]["color"] == dot["color"]
+    assert hollow(dot)["symbol"] == dot["symbol"]
 
 
 @pytest.mark.parametrize(("mode", "colours"), [("light", LIGHT), ("dark", DARK)])
 def test_charts_and_page_have_the_same_colours(mode: str, colours: dict[str, str]) -> None:
     page = page_colours(mode)
 
-    assert {name: colours[name] for name in ("ink", "ink-soft", "panel", "line")} == {
-        name: page[name] for name in ("ink", "ink-soft", "panel", "line")
-    }
+    assert colours == {name: page[name] for name in colours}
 
 
 def test_charts_and_page_have_the_same_font() -> None:

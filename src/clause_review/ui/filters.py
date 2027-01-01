@@ -58,22 +58,30 @@ class Filters:
         return model
 
 
-def review_link(result: Result, clause_type: str | None = None) -> str:
+def review_link(filters: Filters) -> str:
     """Return the address of the review page with these filters."""
-    values = {"result": result.value} | ({"clause": clause_type} if clause_type else {})
-    return f"{REVIEW_PATH}?{urlencode(values)}"
+    values = {
+        "result": filters.result,
+        "clause": filters.clause_type,
+        "contract": filters.contract_id,
+    }
+    return f"{REVIEW_PATH}?{urlencode({name: value for name, value in values.items() if value})}"
 
 
-def read_link(search: str | None, clause_types: Collection[str]) -> Filters | None:
+def read_link(
+    search: str | None, clause_types: Collection[str], contract_ids: Collection[str]
+) -> Filters | None:
     """Return the filters in the query of an address, `None` if there are none.
 
     Anyone can write an address, so unknown names and values are left out.
     """
     query = parse_qs((search or "").removeprefix("?"))
     clause_type = query.get("clause", [""])[0]
+    contract_id = query.get("contract", [""])[0]
     result = query.get("result", [""])[0]
     filters = Filters(
         clause_type=clause_type if clause_type in clause_types else None,
+        contract_id=contract_id if contract_id in contract_ids else None,
         result=Result(result) if result in {kind.value for kind in Result} else None,
     )
     return None if filters == Filters() else filters
