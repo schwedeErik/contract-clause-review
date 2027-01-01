@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { type AnswerList, readAnswerList } from "./answerList";
 import "./decisions.css";
 import { decisionStore, useDecisions } from "./decisionStore";
-import { DECISION_TEXT, type Decision } from "./decisions";
+import { DECISION_TEXT, type Decision, type Decisions } from "./decisions";
 import { type Next, nextAnswer } from "./nextAnswer";
 import { type Message, newMessage, StatusMessage } from "./StatusMessage";
 import { type Action, actionFor, KEYS } from "./shortcuts";
@@ -18,6 +18,9 @@ type Props = {
   /** The ID of the element around the passage. The keys work in there and in the list. */
   panelId: string;
 };
+
+/** A message about one answer. It is out of date once another one is shown or a decision changes. */
+type AnswerMessage = Message & { answerId: string | null; decisions: Decisions };
 
 const BUTTONS: { action: Action; name: string }[] = [
   { action: "accept", name: "Accept" },
@@ -38,11 +41,13 @@ const NOWHERE_TO_GO: Record<Exclude<Next["kind"], "answer">, string> = {
  */
 export function DecisionBar({ id, answerId = null, listId, panelId }: Props) {
   const { decisions } = useDecisions();
-  const [message, setMessage] = useState<(Message & { answerId: string | null }) | null>(null);
+  const [message, setMessage] = useState<AnswerMessage | null>(null);
   const decision = answerId === null ? undefined : decisions.get(answerId);
+  const isCurrent = message?.answerId === answerId && message.decisions === decisions;
 
-  function say(text: string, about: string | null) {
-    setMessage({ ...newMessage(text), answerId: about });
+  function say(text: string, about: string | null, spoken = "") {
+    const { decisions } = decisionStore.getState();
+    setMessage({ ...newMessage(text, spoken), answerId: about, decisions });
   }
 
   function run(action: Action) {
@@ -63,12 +68,12 @@ export function DecisionBar({ id, answerId = null, listId, panelId }: Props) {
       return;
     }
     list.select(next.answerId);
-    const parts = [
+    say(
       next.wrapped ? "Continued from the top of the list." : "",
+      next.answerId,
       // With the focus in the list, screen readers already read the row it moves to.
       list.focusedId === null ? list.nameOf(next.answerId) : "",
-    ];
-    say(parts.filter(Boolean).join(" "), next.answerId);
+    );
   }
 
   function decideShown(list: AnswerList, wanted: Decision) {
@@ -78,10 +83,10 @@ export function DecisionBar({ id, answerId = null, listId, panelId }: Props) {
       return;
     }
     const now = decisionStore.decide(answerId, wanted);
-    say(now ? `${DECISION_TEXT[now]}.` : "Decision removed.", answerId);
+    say("", answerId, now ? `${DECISION_TEXT[now]}.` : "Decision removed.");
   }
 
-  // A message belongs to one answer and must not stay when another one is shown.
+  // Otherwise an old message would come back together with its answer.
   useEffect(() => {
     setMessage((last) => (last?.answerId === answerId ? last : null));
   }, [answerId]);
@@ -101,22 +106,24 @@ export function DecisionBar({ id, answerId = null, listId, panelId }: Props) {
 
   return (
     <div id={id} className="decision-bar">
-      <p>
-        Your decision:{" "}
-        {decision ? (
-          <strong className={`decision ${decision}`}>{DECISION_TEXT[decision]}</strong>
-        ) : (
-          "none yet"
-        )}
-      </p>
-      <div className="decision-buttons">
-        {BUTTONS.map(({ action, name }) => (
-          <button key={action} type="button" onClick={() => run(action)}>
-            {name} <kbd>{KEYS[action].toUpperCase()}</kbd>
-          </button>
-        ))}
+      <div className="decision-actions">
+        <p>
+          Your decision:{" "}
+          {decision ? (
+            <strong className={`decision ${decision}`}>{DECISION_TEXT[decision]}</strong>
+          ) : (
+            "none yet"
+          )}
+        </p>
+        <div className="decision-buttons">
+          {BUTTONS.map(({ action, name }) => (
+            <button key={action} type="button" onClick={() => run(action)}>
+              {name} <kbd>{KEYS[action].toUpperCase()}</kbd>
+            </button>
+          ))}
+        </div>
       </div>
-      <StatusMessage message={message?.answerId === answerId ? message : null} />
+      <StatusMessage message={isCurrent ? message : null} />
       <p className="decision-help">
         Keys: <kbd>A</kbd> accepts, <kbd>R</kbd> rejects, <kbd>N</kbd> goes to the next answer
         without a decision. They work while the focus is in the list or in this panel. The same

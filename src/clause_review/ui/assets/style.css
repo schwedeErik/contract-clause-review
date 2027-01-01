@@ -100,7 +100,7 @@ main {
 }
 
 /* Stays in view while the reviewer works through the list. The contract takes the height that the
-   buttons below it leave. */
+   buttons above it leave. */
 .passage {
   position: sticky;
   top: 1rem;

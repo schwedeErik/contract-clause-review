@@ -126,7 +126,9 @@ def test_keyboard_leads_from_the_filter_over_the_list_to_the_passage(
     expect(page.get_by_text(f"{second.contract_title}, confidence")).to_be_visible()
     expect(page.locator("mark")).to_have_text(second.passage.text)
     expect(page.locator("mark")).to_be_in_viewport()
-    page.keyboard.press("Tab")
+    # The buttons to accept, to reject and to go on, then the contract.
+    for _ in range(4):
+        page.keyboard.press("Tab")
     expect(page.get_by_role("region", name=second.contract_title)).to_be_focused()
 
 

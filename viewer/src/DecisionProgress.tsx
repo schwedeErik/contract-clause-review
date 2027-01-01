@@ -2,7 +2,7 @@ import * as React from "react";
 import { useState } from "react";
 import "./decisions.css";
 import { type DecisionState, decisionStore, useDecisions } from "./decisionStore";
-import { countDecisions } from "./decisions";
+import { countDecisions, type Decisions } from "./decisions";
 import { type Message, newMessage, StatusMessage } from "./StatusMessage";
 
 type Props = {
@@ -26,15 +26,19 @@ const STORAGE_TEXT: Record<DecisionState["storage"], string> = {
  */
 export function DecisionProgress({ id, answerIds }: Props) {
   const { decisions, storage } = useDecisions();
-  const [message, setMessage] = useState<Message | null>(null);
+  const [message, setMessage] = useState<(Message & { decisions: Decisions }) | null>(null);
   const { accepted, rejected, decided } = countDecisions(decisions, answerIds);
+
+  function say(text: string) {
+    setMessage({ ...newMessage(text), decisions: decisionStore.getState().decisions });
+  }
 
   function reset() {
     if (decisions.size === 0 && storage !== "unreadable") {
-      setMessage(newMessage("There are no decisions to reset."));
+      say("There are no decisions to reset.");
     } else if (window.confirm("Reset all your decisions? This cannot be undone.")) {
       decisionStore.reset();
-      setMessage(newMessage("All decisions are reset."));
+      say("All decisions are reset.");
     }
   }
 
@@ -55,7 +59,8 @@ export function DecisionProgress({ id, answerIds }: Props) {
         Your decisions are your own opinion. They change neither the model's answers nor its
         confidence. {STORAGE_TEXT[storage]}
       </p>
-      <StatusMessage message={message} />
+      {/* Out of date after the next decision. */}
+      <StatusMessage message={message?.decisions === decisions ? message : null} />
     </div>
   );
 }

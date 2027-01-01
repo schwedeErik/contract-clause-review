@@ -52,6 +52,9 @@ it("resets only after a confirmation", () => {
   reset();
   expect(screen.getByText("0 of 1 decided")).toBeTruthy();
   expect(status()).toBe("All decisions are reset.");
+
+  act(() => void decisionStore.decide("a", "accepted"));
+  expect(status()).toBe("");
 });
 
 it("says when the saved decisions cannot be read, and a reset clears them", () => {

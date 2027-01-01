@@ -52,7 +52,7 @@ const page = (answerId: string | null) => (
   </>
 );
 
-const status = () => screen.getByRole("status").textContent;
+const status = () => screen.getByRole("status").textContent?.trim();
 const click = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const press = (key: string) => fireEvent.keyDown(screen.getByTestId("row"), { key });
 
@@ -80,6 +80,16 @@ describe("a decision", () => {
     click(/Accept/);
     expect(status()).toBe("Decision removed.");
     expect(decisionStore.getState().decisions.size).toBe(0);
+  });
+
+  it("is no longer announced as made after a reset", () => {
+    render(page("a"));
+    click(/Accept/);
+
+    act(() => decisionStore.reset());
+
+    expect(screen.getByText("none yet", { exact: false })).toBeTruthy();
+    expect(status()).toBe("");
   });
 
   it("is shown in the list", () => {

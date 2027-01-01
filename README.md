@@ -38,12 +38,12 @@ Then open <http://127.0.0.1:8050>. The app has two pages:
 more than the chosen one. The limit follows from how the confidence is calculated. It was not chosen
 by looking at which answers are right.
 
-The answers can be checked without a mouse. The same actions are buttons below the contract.
+The answers can be checked without a mouse. The same actions are buttons above the contract.
 
 | Key | What it does |
 |---|---|
 | Arrow keys, `Space` | Move in the list, open the answer |
-| `Tab` | Go on from the list to the contract |
+| `Tab` | Go on from the list to the buttons and the contract |
 | `A`, `R` | Accept or reject the shown answer. The same key again takes the decision back. |
 | `N` | Open the next answer without a decision |
 

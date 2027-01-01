@@ -10,10 +10,7 @@
   color: #a3261c;
 }
 
-.decision-bar {
-  margin-top: 0.75rem;
-}
-
+.decision-bar,
 .decision-progress {
   margin-bottom: 0.75rem;
 }
@@ -27,9 +24,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 0.5rem 0;
 }
 
+.decision-actions,
 .decision-count {
   display: flex;
   flex-wrap: wrap;
@@ -78,4 +75,13 @@
 /* Keeps its height, so the contract does not jump when a message comes. */
 .decision-bar .status-message {
   min-height: 1.5em;
+}
+
+/* Off the screen and not hidden, because screen readers skip what is hidden. */
+.only-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
