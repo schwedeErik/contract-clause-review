@@ -24,9 +24,9 @@ arrow keys and select with the space bar.
 ## Data
 
 `data/` holds 102 real contracts and what legal experts marked in them. The app does not show them
-yet. `make data` creates the files again: it downloads the Contract Understanding Atticus Dataset (18 MB), checks it
-against a pinned SHA-256, takes its test set and keeps eight clause types. The file format,
-the label counts and the changes are described in [data/README.md](data/README.md).
+yet. `make data` creates the files again: it downloads the Contract Understanding Atticus Dataset
+(18 MB), checks it against a pinned SHA-256, takes its test set and keeps eight clause types. The
+file format, the label counts and the changes are described in [data/README.md](data/README.md).
 
 CUAD is published by The Atticus Project under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): Hendrycks, Burns, Chen and Ball,
