@@ -5,8 +5,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from math import sqrt
 
-# Ten equal steps, except that the last one is split: most answers have a confidence above 99%, and
-# the page shows them as one value.
+# Ten equal steps, except that the last one is split, because more than half of the answers have a
+# confidence of 99% or more.
 _LOWEST = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.99)
 
 # A common rule of thumb. Below it, a single answer moves the share by more than three points.
