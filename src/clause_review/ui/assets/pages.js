@@ -19,10 +19,12 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
       return [path !== "/", path !== "/review"];
     },
 
-    // Follows the link of a bar or a dot. Forgets the click, so the same mark works again later.
+    // Follows the link of a bar or a dot, or the one from the review planner, which is only text.
+    // Forgets the click, so the same link works again later.
     follow(...clicks) {
       const { no_update } = window.dash_clientside;
-      const link = clicks.find(Boolean)?.points[0].customdata;
+      const click = clicks.find(Boolean);
+      const link = typeof click === "string" ? click : click?.points[0].customdata;
       return [link ?? no_update, ...clicks.map(() => null)];
     },
   },

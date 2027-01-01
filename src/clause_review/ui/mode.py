@@ -46,9 +46,14 @@ def chart_in_both_modes(figure: go.Figure, component_id: str, height: str) -> Co
                 # Plotly takes the height from here, a class comes too late.
                 style={"height": height},
             ),
-            dcc.Store(id=_figure_id(component_id), data=figure),
+            light_figure(figure, component_id),
         ]
     )
+
+
+def light_figure(figure: go.Figure, component_id: str) -> Component:
+    """Return the store from which `follow_mode` takes the figure of a component."""
+    return dcc.Store(id=_figure_id(component_id), data=figure)
 
 
 def follow_mode(app: Dash, chart_ids: Iterable[str]) -> None:

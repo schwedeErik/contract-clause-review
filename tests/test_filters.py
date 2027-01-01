@@ -13,8 +13,10 @@ CONTRACT_IDS = ["cuad-test-001", "a & b"]
     "filters",
     [
         Filters(*values)
-        for values in product([None, *CLAUSE_TYPES], [None, *CONTRACT_IDS], [None, *Result])
-        if any(values)
+        for values in product(
+            [None, *CLAUSE_TYPES], [None, *CONTRACT_IDS], [None, *Result], [None, 0.0, 1 / 3, 1.0]
+        )
+        if values != (None, None, None, None)
     ],
 )
 def test_a_link_sets_the_filters_it_was_made_for(filters: Filters) -> None:
@@ -35,6 +37,12 @@ def test_a_link_sets_the_filters_it_was_made_for(filters: Filters) -> None:
         "?result=",
         "?result=<b>&clause=%00",
         "?other=1",
+        "?up-to=",
+        "?up-to=half",
+        "?up-to=nan",
+        "?up-to=-0.1",
+        "?up-to=1.1",
+        "?up-to=inf",
     ],
 )
 def test_an_address_without_a_known_filter_sets_none(search: str | None) -> None:
@@ -55,6 +63,14 @@ def test_result_filters_accept_the_right_answers(answers: dict[str, Answer]) -> 
     assert uncertain == [answer for answer in answers.values() if answer.confidence < 0.5]
 
 
+def test_the_limit_includes_the_answer_that_it_was_made_for(answers: dict[str, Answer]) -> None:
+    ordered = sorted(answers.values(), key=lambda answer: answer.confidence)
+
+    for number in (1, 204, 816):
+        filters = Filters(up_to=ordered[number - 1].confidence)
+        assert sum(filters.accept(answer) for answer in ordered) == number
+
+
 def test_the_list_gets_the_same_filters() -> None:
     assert Filters(result=Result.UNCERTAIN).grid_model() == {
         "confidence": {"filterType": "number", "type": "lessThan", "filter": 0.5}
@@ -63,4 +79,10 @@ def test_the_list_gets_the_same_filters() -> None:
         "clause_type": {"filterType": "text", "type": "equals", "filter": "Governing Law"},
         "contract_id": {"filterType": "text", "type": "equals", "filter": "c"},
         "answer": {"filterType": "text", "type": "equals", "filter": "No clause found"},
+    }
+    below = {"filterType": "number", "type": "lessThan", "filter": 0.5}
+    up_to = {"filterType": "number", "type": "lessThanOrEqual", "filter": 0.7}
+    assert Filters(up_to=0.7).grid_model() == {"confidence": up_to}
+    assert Filters(result=Result.UNCERTAIN, up_to=0.7).grid_model() == {
+        "confidence": {"filterType": "number", "operator": "AND", "conditions": [below, up_to]}
     }

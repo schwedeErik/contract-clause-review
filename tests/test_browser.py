@@ -4,14 +4,16 @@ from collections.abc import Iterator
 from itertools import combinations
 from threading import Thread
 from typing import Literal
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from axe_playwright_python.sync_playwright import Axe
-from playwright.sync_api import Browser, FloatRect, Page, Request, expect, sync_playwright
+from playwright.sync_api import Browser, FloatRect, Locator, Page, Request, expect, sync_playwright
 from werkzeug.serving import make_server
 
 from clause_review.data.parquet_repository import ParquetRepository
 from clause_review.domain.answers import Answer
+from clause_review.domain.scoring import Question, judge_all
 from clause_review.ui.app import create_app
 from clause_review.ui.chart_template import DARK, LIGHT
 from tests.page_colours import page_colours
@@ -44,6 +46,7 @@ def open_overview(browser: Browser, url: str, width: int = 1280, mode: Mode = "l
     page.goto(url)
     expect(page.locator("#attention-chart .bars").first).to_be_visible()
     expect(page.locator("#confidence-chart .points").first).to_be_visible()
+    expect(page.locator(".planner-chart .point")).to_be_visible()
     return page
 
 
@@ -52,6 +55,16 @@ def open_review(browser: Browser, url: str, width: int = 1280, mode: Mode = "lig
     page.goto(f"{url}/review")
     expect(page.get_by_role("gridcell").first).to_be_visible()
     return page
+
+
+def attention_panel(page: Page) -> Locator:
+    """Return the panel with the bars. Its table has the same order as the chart."""
+    return page.locator("section").filter(has=page.locator("#attention-chart"))
+
+
+def first_clause_type(page: Page) -> str:
+    """Return the name of the top row in the chart with the bars."""
+    return attention_panel(page).locator("tbody th").first.text_content() or ""
 
 
 def count(answers: dict[str, Answer], clause_type: str, uncertain: bool) -> int:
@@ -66,13 +79,13 @@ def test_a_click_in_the_row_of_a_bar_shows_its_answers(
     browser: Browser, url: str, answers: dict[str, Answer]
 ) -> None:
     page = open_overview(browser, url)
-    # The chart and the table have the same order.
-    clause_type = page.locator("tbody th").first.text_content() or ""
+    clause_type = first_clause_type(page)
     # The second column is "Uncertain", and its track comes first.
     track = page.locator("#attention-chart .subplot.x2y .trace.bars").first.locator("path").first
     shown = f"{count(answers, clause_type, uncertain=True)} of 816 answers"
 
     for _ in range(2):  # The same bar must work again after going back.
+        track.scroll_into_view_if_needed()
         box = track.bounding_box()
         assert box is not None
         # Far behind the end of the bar, because a short bar is hard to hit.
@@ -90,7 +103,7 @@ def test_a_click_on_a_dot_opens_its_answer(
     browser: Browser, url: str, answers: dict[str, Answer]
 ) -> None:
     page = open_overview(browser, url)
-    clause_type = page.locator("tbody th").first.text_content() or ""
+    clause_type = first_clause_type(page)
     lowest = min(
         (a for a in answers.values() if a.clause_type == clause_type and a.passage is not None),
         key=lambda answer: answer.confidence,
@@ -110,13 +123,128 @@ def test_a_click_on_a_dot_opens_its_answer(
     expect(page.get_by_text("1 of 816 answers", exact=True)).to_be_visible()
 
 
+def test_dragging_the_point_counts_the_errors_and_opens_these_answers(
+    browser: Browser, url: str, repository: ParquetRepository, answers: dict[str, Answer]
+) -> None:
+    page = open_overview(browser, url)
+    requests = Requests(page)
+    point = page.locator(".planner-chart .point")
+    slider = page.get_by_role("slider", name="Answers to check")
+    expect(page.get_by_text(planned(repository, 204))).to_be_visible()
+
+    point.scroll_into_view_if_needed()
+    across, down = middle(point)
+    page.mouse.move(across, down)
+    page.mouse.down()
+    page.mouse.move(across + 150, down + 20, steps=5)
+    page.mouse.move(across + 300, down + 20, steps=5)
+    page.mouse.up()
+
+    # As many answers as the slider says, and its thumb is below the point.
+    checked = int(slider.input_value())
+    assert 204 < checked < 816
+    expect(page.get_by_text(planned(repository, checked))).to_be_visible()
+    assert middle(point)[0] == pytest.approx(across + 300, abs=2)
+    assert requests.sent == []
+
+    page.get_by_role("link", name=f"Open these {checked} answers").click()
+    shown = page.get_by_text(f"{checked} of 816 answers, the least confident ones")
+    expect(shown).to_be_visible()
+    last = sorted(answer.confidence for answer in answers.values())[checked - 1]
+    grid = page.locator(".ag-root")
+    assert grid.get_attribute("aria-rowcount") == str(checked + 1)  # With the header.
+    assert parse_qs(urlsplit(page.url).query) == {"up-to": [str(last)]}
+
+    page.get_by_role("button", name="Clear filters").click()
+    expect(page.get_by_text("816 answers", exact=True)).to_be_visible()
+
+
+def test_keyboard_plans_the_review_of_one_clause_type(
+    browser: Browser, url: str, repository: ParquetRepository
+) -> None:
+    page = open_overview(browser, url)
+    menu = page.get_by_role("combobox", name="Clause type")
+    menu.focus()
+    menu.select_option("Governing Law")
+    expect(page.get_by_text(planned(repository, 26, "Governing Law"))).to_be_visible()
+    page.keyboard.press("Tab")
+    slider = page.get_by_role("slider", name="Answers to check")
+    expect(slider).to_be_focused()
+
+    page.keyboard.press("ArrowRight")
+
+    expect(page.get_by_text(planned(repository, 27, "Governing Law"))).to_be_visible()
+    expect(slider).to_have_attribute("aria-valuetext", planned(repository, 27, "Governing Law"))
+    page.keyboard.press("Tab")
+    page.keyboard.press("Enter")
+    expect(page.get_by_text("27 of 816 answers, the least confident ones")).to_be_visible()
+    expect(page.locator("#clause-type-filter")).to_contain_text("Governing Law")
+
+
+def test_a_finger_on_the_chart_moves_the_point_or_scrolls_the_page(
+    browser: Browser, url: str
+) -> None:
+    context = browser.new_context(viewport={"width": 375, "height": 700}, has_touch=True)
+    page = context.new_page()
+    page.goto(url)
+    chart = page.locator(".planner-chart")
+    expect(chart.locator(".point")).to_be_visible()
+    slider = page.get_by_role("slider", name="Answers to check")
+
+    def swipe(right: int, down: int) -> None:
+        chart.evaluate("element => element.scrollIntoView({block: 'center'})")
+        across, height = middle(chart)
+        touch = context.new_cdp_session(page)
+        for step in range(11):
+            place = {"x": across + right * step / 10, "y": height + down * step / 10}
+            touch.send(
+                "Input.dispatchTouchEvent",
+                {"type": "touchMove" if step else "touchStart", "touchPoints": [place]},
+            )
+        touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+    swipe(0, 0)
+    chosen = int(slider.input_value())
+    assert 350 < chosen < 390  # The labels on the left move the middle of the chart.
+
+    before = page.evaluate("scrollY")
+    swipe(0, -150)
+    page.wait_for_function("before => Math.abs(scrollY - before) > 50", arg=before)
+    expect(slider).to_have_value(str(chosen))
+
+    swipe(60, 0)
+    assert int(slider.input_value()) > chosen + 100
+    context.close()
+
+
+def planned(repository: ParquetRepository, checked: int, clause_type: str | None = None) -> str:
+    """Return the sentence for the answers with the lowest confidence, counted once more."""
+    answers = repository.list_answers()
+    outcomes = judge_all(
+        ((Question(a.contract_id, a.clause_type), a.passage) for a in answers),
+        repository.list_labels(),
+    )
+    errors = [
+        not outcomes[Question(answer.contract_id, answer.clause_type)].is_right
+        for answer in sorted(answers, key=lambda answer: answer.confidence)
+        if clause_type in (None, answer.clause_type)
+    ]
+    return f"Check {checked} answers and find {sum(errors[:checked])} of {sum(errors)} errors"
+
+
+def middle(place: Locator) -> tuple[float, float]:
+    box = place.bounding_box()
+    assert box is not None
+    return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+
 def test_keyboard_sets_a_filter_from_the_overview_and_clears_it(
     browser: Browser, url: str, answers: dict[str, Answer]
 ) -> None:
     page = open_overview(browser, url)
     row = page.get_by_role("row").filter(has_text="Governing Law")
 
-    page.get_by_text("Show as a table").first.focus()
+    attention_panel(page).get_by_text("Show as a table").focus()
     page.keyboard.press("Enter")
     row.get_by_role("link").first.focus()
     page.keyboard.press("Enter")
@@ -190,10 +318,12 @@ def test_no_text_of_a_chart_is_cut_off_or_covered_on_a_phone(
 ) -> None:
     page = open_overview(browser, url, width)
 
-    for chart_id in ("attention-chart", "calibration-chart", "confidence-chart"):
-        chart = page.locator(f"#{chart_id}")
+    charts = ("#attention-chart", "#calibration-chart", "#confidence-chart", ".planner-chart > div")
+    for name in charts:
+        chart = page.locator(name)
         frame = chart.bounding_box()
-        texts = [text.bounding_box() for text in chart.locator(".annotation, .xtick text").all()]
+        names = chart.locator(".annotation, .xtick text, .xtitle")
+        texts = [text.bounding_box() for text in names.all()]
         boxes = [box for box in texts if box]
         assert frame
         assert boxes

@@ -2,6 +2,9 @@
 
 ## 1.2.0 (2027-01-01)
 
+- **A review planner.** A point on a curve sets how many answers a person checks, the least confident
+  first. A sentence says how many errors they find, also for a single clause type, and a link opens
+  exactly these answers. It works with the mouse, a finger and the keyboard.
 - **New charts.** They need no grid, no hatching and no legend by Plotly to be read. Bars stand on a
   track for all contracts, the share of right answers is a line with a soft area for its interval,
   and each clause type shows its median confidence.

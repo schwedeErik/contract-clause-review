@@ -22,6 +22,8 @@ LIGHT = {
     "found": "#2f5bea",
     "not-found": "#e2562f",
     "reference": "#8b93a5",
+    "mark": "#ffd93b",
+    "on-mark": "#1c1a10",
 }
 DARK = {
     "ink": "#e9ebf1",
@@ -32,6 +34,8 @@ DARK = {
     "found": "#6a8af5",
     "not-found": "#e9683f",
     "reference": "#6d768a",
+    "mark": "#ffd93b",
+    "on-mark": "#1c1a10",
 }
 # Charts are made in the light colours, and the browser replaces them in the dark mode.
 IN_DARK_MODE = {LIGHT[name]: DARK[name] for name in LIGHT}
@@ -66,6 +70,18 @@ PALE_TRACK: dict[str, Any] = {"color": LIGHT["track"], "opacity": 0.55}
 UNSEEN: dict[str, Any] = {"color": INVISIBLE}
 # To compare other marks with.
 REFERENCE: dict[str, Any] = {"color": LIGHT["reference"], "width": 2, "dash": "4px 5px"}
+CURVE: dict[str, Any] = {"color": LIGHT["ink"], "width": 3}
+# For errors, which are yellow in the bar with all answers too.
+BELOW_CURVE: dict[str, Any] = {"fillcolor": LIGHT["mark"], "line": {"width": 0}}
+REFERENCE_ON_MARK: dict[str, Any] = {**REFERENCE, "color": LIGHT["on-mark"]}
+STEM: dict[str, Any] = {"color": LIGHT["ink"], "width": 1.5}
+# Large, because it is there to be taken. It looks like the thumb of the slider below it.
+HANDLE: dict[str, Any] = {
+    "color": LIGHT["panel"],
+    "symbol": "circle",
+    "size": 20,
+    "line": {"color": LIGHT["ink"], "width": 3},
+}
 # Across a lane of dots.
 MEDIAN: dict[str, Any] = {
     "symbol": "line-ns",
@@ -127,6 +143,11 @@ TEMPLATE = go.layout.Template(
             "automargin": True,
             "tickfont": _SOFT,
             "title": {"standoff": 12, "font": _SOFT},
+            # The upright line from the cursor to a curve, for charts that turn it on.
+            "spikecolor": LIGHT["reference"],
+            "spikethickness": 1,
+            "spikedash": "solid",
+            "spikemode": "across",
         },
         "yaxis": {
             "gridcolor": LIGHT["line"],
