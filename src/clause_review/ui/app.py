@@ -51,6 +51,8 @@ def create_app(repository: ReviewRepository) -> Dash:
         update_title="",
         assets_folder=str(Path(__file__).parent / "assets"),
     )
+    # Screen readers choose the pronunciation by it, and Dash leaves it out.
+    app.index_string = app.index_string.replace("<html>", '<html lang="en">')
     answers = {answer.answer_id: answer for answer in repository.list_answers()}
     outcomes = judge_all(
         (
@@ -138,7 +140,10 @@ def create_app(repository: ReviewRepository) -> Dash:
     ) -> dict[str, Any]:
         if not selected_rows:
             return _empty_panel(NO_SELECTION_HEADING, NO_SELECTION_DETAIL)
-        answer = answers[selected_rows[0]["answer_id"]]
+        answer = answers.get(selected_rows[0]["answer_id"])
+        if answer is None:
+            # The page is older than the app, which has other answers now.
+            return _empty_panel(NO_SELECTION_HEADING, "This list is old. Load the page again.")
         text: Any = no_update
         if answer.contract_id != shown_contract:
             try:

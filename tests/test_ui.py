@@ -2,6 +2,7 @@
 
 import re
 import runpy
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -149,6 +150,18 @@ def test_without_a_selection_the_page_asks_for_one(app: Dash) -> None:
     assert "Select an answer" in update[PASSAGE_DETAIL_ID]["children"]
     assert update[VIEWER_ID]["text"] is None
     assert update[SHOWN_CONTRACT_ID]["data"] is None
+    assert update[DECISION_BAR_ID]["answerId"] is None
+
+
+def test_page_from_an_older_version_is_told_to_load_again(
+    app: Dash, answers: dict[str, Answer]
+) -> None:
+    gone = replace(answers["invented-002-3"], answer_id="no-longer-there")
+
+    update = select(app, gone, shown_contract="invented-002")
+
+    assert "Load the page again" in update[PASSAGE_DETAIL_ID]["children"]
+    assert update[VIEWER_ID]["text"] is None
     assert update[DECISION_BAR_ID]["answerId"] is None
 
 

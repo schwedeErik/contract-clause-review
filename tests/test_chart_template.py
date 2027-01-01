@@ -28,7 +28,9 @@ UI_FOLDER = Path(str(ui.__file__)).parent
 OTHER_MODULES = [path for path in UI_FOLDER.rglob("*.py") if path.name != "chart_template.py"]
 
 COLOUR = re.compile(r"#([0-9a-f]{3,4}){1,2}|(rgb|hsl|hsv)a?\(.*\)", re.IGNORECASE)
-STYLE_NAME = re.compile(r"colou?r|font|family|(^|_)template$", re.IGNORECASE)
+STYLE_NAME = re.compile(
+    r"colou?r|font|family|opacity|(\b|_)templates?($|\.default$)", re.IGNORECASE
+)
 
 
 def test_text_can_be_read() -> None:
@@ -97,6 +99,10 @@ def test_no_other_module_sets_the_look_of_a_chart(path: Path) -> None:
         "go.Figure(traces)",
         "px.bar(data)",
         "make_subplots(2, 1)",
+        'figure.layout.plot_bgcolor = "red"',
+        'pio.templates.default = "plotly_dark"',
+        "go.Bar(marker_opacity=0.2)",
+        'go.Bar(marker={**DOTS[name], "opacity": 0.2})',
     ],
 )
 def test_the_search_finds_a_style_outside_the_template(code: str) -> None:
@@ -129,6 +135,12 @@ def own_styles(code: str) -> Iterator[str]:
                     (key.value, value)
                     for key, value in zip(keys, values, strict=True)
                     if isinstance(key, ast.Constant) and isinstance(key.value, str)
+                ]
+            case ast.Assign(targets=targets, value=value):
+                settings = [
+                    (ast.unparse(target), value)
+                    for target in targets
+                    if isinstance(target, ast.Attribute)
                 ]
             case ast.Call(func=function, keywords=keywords):
                 settings = [(word.arg, word.value) for word in keywords if word.arg]

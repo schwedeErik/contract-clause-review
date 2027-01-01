@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from threading import Thread
 
 import pytest
+from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Browser, Page, Request, expect, sync_playwright
 from werkzeug.serving import make_server
 
@@ -146,6 +147,40 @@ def test_small_screen_has_no_sideways_scrolling_and_says_when_no_clause_was_foun
     page.get_by_role("button", name="Accept").click()
     expect(page.get_by_text("Your decision: Accepted")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth") == 375
+
+
+@pytest.mark.parametrize("width", [1280, 375])
+def test_pages_pass_an_automated_accessibility_check(
+    browser: Browser, url: str, width: int
+) -> None:
+    overview = open_overview(browser, url, width)
+    assert accessibility_problems(overview) == []
+
+    review = open_review(browser, url, width)
+    review.get_by_role("gridcell").first.click()
+    expect(review.locator("mark, .contract-viewer-message").first).to_be_visible()
+    review.get_by_role("button", name="Accept").click()
+    expect(review.get_by_text("Your decision: Accepted")).to_be_visible()
+    assert accessibility_problems(review) == []
+
+
+def accessibility_problems(page: Page) -> list[str]:
+    """Return what axe-core finds against WCAG 2.2 A and AA, and against its best practices."""
+    rules = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]
+    result = Axe().run(
+        page,
+        # Dash hides this field in each dropdown from screen readers, although it can have the
+        # focus. It passes the focus on to the button at once, so nobody gets stuck there.
+        context={"exclude": [[".dash-dropdown-focus-target"]]},
+        options={"runOnly": {"type": "tag", "values": rules}},
+    )
+    # An empty result must mean "no problems" and not "nothing was checked".
+    assert len(result.response["passes"]) > 20
+    return [
+        f"{problem['id']}: {node['html']}"
+        for problem in result.response["violations"]
+        for node in problem["nodes"]
+    ]
 
 
 class Requests:
