@@ -27,7 +27,7 @@ _ORANGE = "#b45309"
 # would show better where dots overlap, but then the contrast on paper is too low.
 DOTS: dict[str, dict[str, Any]] = {
     FOUND: {"color": _BLUE, "symbol": "circle", "size": 6, "opacity": 0.8},
-    NOT_FOUND: {"color": _ORANGE, "symbol": "diamond-open", "size": 6, "opacity": 0.8},
+    NOT_FOUND: {"color": _ORANGE, "symbol": "diamond", "size": 6, "opacity": 0.8},
 }
 BARS: dict[str, dict[str, Any]] = {
     NOT_FOUND: {"color": _ORANGE},
@@ -42,6 +42,16 @@ BARS: dict[str, dict[str, Any]] = {
         },
     },
 }
+# Behind other marks, to compare them with.
+REFERENCE: dict[str, Any] = {"color": "#8590a3"}
+
+
+def hollow(dot: dict[str, Any]) -> dict[str, Any]:
+    """Return the dot without a filling. In all charts, that means weak evidence."""
+    return {**dot, "symbol": f"{dot['symbol']}-open"}
+
+
+FEW_ANSWERS = hollow({"color": INK_SOFT, "symbol": "circle", "size": 6})
 
 TEMPLATE = go.layout.Template(
     layout={

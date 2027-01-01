@@ -77,7 +77,10 @@ def write_answer_rows(tmp_path: Path) -> WriteAnswers:
 
 
 def write_invented_data(folder: Path) -> None:
-    """Write `contracts.parquet` and `answers.parquet`. The first contract is the longest."""
+    """Write contracts, answers and labels. The first contract is the longest.
+
+    The experts marked most clauses, so there are right answers, missed clauses and false finds.
+    """
     contracts = [_contract(number) for number in range(1, CONTRACTS + 1)]
     write_contracts(folder / "contracts.parquet", contracts)
     write_answers(
@@ -86,6 +89,17 @@ def write_invented_data(folder: Path) -> None:
             _answer(contract, number, clause_type)
             for contract in contracts
             for number, clause_type in enumerate(CLAUSE_TYPES)
+        ],
+    )
+    write_labels(
+        folder / "labels.parquet",
+        [
+            Label(
+                contract.contract_id, clause_type, _clause(contract, contract_number, clause_type)
+            )
+            for contract_number, contract in enumerate(contracts, start=1)
+            for number, clause_type in enumerate(CLAUSE_TYPES)
+            if (contract_number * 3 + number) % 5
         ],
     )
 
@@ -107,10 +121,14 @@ def _sentence(number: int, clause_type: str) -> str:
     return f"{clause_type}: what contract {number} says about it."
 
 
-def _answer(contract: Contract, number: int, clause_type: str) -> Answer:
-    contract_number = int(contract.contract_id.rpartition("-")[2])
+def _clause(contract: Contract, contract_number: int, clause_type: str) -> Passage:
     quote = _sentence(contract_number, clause_type)
     start = contract.text.index(quote)
+    return Passage(quote, start, start + len(quote))
+
+
+def _answer(contract: Contract, number: int, clause_type: str) -> Answer:
+    contract_number = int(contract.contract_id.rpartition("-")[2])
     found = (contract_number + number) % 4 != 0
     return Answer(
         answer_id=f"{contract.contract_id}-{number}",
@@ -119,5 +137,5 @@ def _answer(contract: Contract, number: int, clause_type: str) -> Answer:
         clause_type=clause_type,
         # Different for every answer, so the order of the list is known.
         confidence=((contract_number * 8 + number) * 509 % 816) / 816,
-        passage=Passage(quote, start, start + len(quote)) if found else None,
+        passage=_clause(contract, contract_number, clause_type) if found else None,
     )

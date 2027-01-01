@@ -25,7 +25,7 @@ RUN useradd --system --uid 10001 --no-create-home app
 
 WORKDIR /app
 COPY --from=build /app/.venv ./.venv
-COPY data/contracts.parquet data/answers.parquet ./data/
+COPY data/contracts.parquet data/answers.parquet data/labels.parquet ./data/
 
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
