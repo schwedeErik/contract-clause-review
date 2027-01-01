@@ -11,6 +11,7 @@ dependencies = [
     "dash-ag-grid>=35.3.0",
     "duckdb>=2.0.1",
     "gunicorn>=27.0.1",
+    "plotly>=7.3.0",
 ]
 
 [build-system]
@@ -41,8 +42,8 @@ packages = ["clause_review", "contract_viewer", "scripts", "tests"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-# The package ships no type information.
-module = "dash_ag_grid"
+# The packages ship no type information.
+module = ["dash_ag_grid", "plotly.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
@@ -52,6 +53,8 @@ ignore_errors = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The tests use scripts/callback_request.py.
+pythonpath = ["."]
 addopts = "--strict-markers --strict-config"
 filterwarnings = ["error"]
 
@@ -62,6 +65,8 @@ branch = true
 [dependency-groups]
 dev = [
     "mypy>=2.5.0",
+    # Each version needs a browser of its own, so an update also downloads a new one.
+    "playwright==1.66.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     # dash-generate-components needs it.

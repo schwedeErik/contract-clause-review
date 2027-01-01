@@ -23,7 +23,8 @@ ComponentType = typing.Union[
 class ContractViewer(Component):
     """A ContractViewer component.
 Shows a contract, marks a passage in it and scrolls to it. Without a passage it says that no
-clause was found. With a passage that is not in the contract it shows an error.
+clause was found. With a passage that is not in the contract it shows an error. Without a text it
+shows nothing.
 
 Keyword arguments:
 
@@ -46,8 +47,9 @@ Keyword arguments:
     Index of the first character of the passage, counted as Python
     counts. Leave out `start` and `end` if there is no passage.
 
-- text (string; required):
-    The full text of the contract."""
+- text (string; optional):
+    The full text of the contract. Leave it out as long as there is no
+    contract to show."""
     _children_props: typing.List[str] = []
     _base_nodes = ['children']
     _namespace = 'contract_viewer'
@@ -57,7 +59,7 @@ Keyword arguments:
     def __init__(
         self,
         id: typing.Optional[typing.Union[str, dict]] = None,
-        text: typing.Optional[str] = None,
+        text: typing.Optional[typing.Union[str]] = None,
         start: typing.Optional[typing.Union[NumberType]] = None,
         end: typing.Optional[typing.Union[NumberType]] = None,
         quote: typing.Optional[typing.Union[str]] = None,
@@ -72,11 +74,6 @@ Keyword arguments:
         _locals = locals()
         _locals.update(kwargs)  # For wildcard attrs and excess named props
         args = {k: _locals[k] for k in _explicit_args}
-
-        for k in ['text']:
-            if k not in args:
-                raise TypeError(
-                    'Required argument `' + k + '` was not specified.')
 
         super(ContractViewer, self).__init__(**args)
 

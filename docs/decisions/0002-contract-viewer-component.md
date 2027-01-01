@@ -50,5 +50,4 @@ A Dash component in `viewer/`, with the built files committed to `src/contract_v
   and fail if the committed files differ. `make build` fails if the wheel lacks one of them.
 - Developers need Node 24. Updates of React have to follow the version that Dash loads, and
   TypeScript 7 has to wait for Dash.
-- The app sends the whole text again for each selected answer. Text and position are separate props,
-  so a page can later send the text only when the contract changes.
+- Text and position are separate props, so the page sends the text only when the contract changes.

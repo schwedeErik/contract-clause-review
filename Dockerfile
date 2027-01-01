@@ -23,7 +23,9 @@ FROM python:3.12-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6
 
 RUN useradd --system --uid 10001 --no-create-home app
 
-COPY --from=build /app/.venv /app/.venv
+WORKDIR /app
+COPY --from=build /app/.venv ./.venv
+COPY data/contracts.parquet data/answers.parquet ./data/
 
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \

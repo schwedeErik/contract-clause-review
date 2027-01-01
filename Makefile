@@ -1,4 +1,4 @@
-.PHONY: run data score viewer viewer-build check check-python check-viewer format lint types test build image fix
+.PHONY: run data score viewer viewer-build check check-python check-viewer format lint types test browser build image fix
 
 # What the app needs from the build of viewer/.
 VIEWER_FILES = ContractViewer.py contract_viewer.min.js contract_viewer.css
@@ -25,8 +25,12 @@ lint:
 types:
 	uv run mypy
 
-test:
+test: browser
 	uv run pytest --cov --cov-report=term-missing
+
+# The browser for the tests, 300 MB on disk. Downloads nothing if it is already there.
+browser:
+	uv run playwright install --only-shell chromium
 
 # The wheel has to bring the built viewer, because the app must run without Node.
 build:

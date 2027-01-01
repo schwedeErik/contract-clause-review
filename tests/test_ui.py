@@ -1,100 +1,224 @@
 """Sends the same requests as the browser, without starting one."""
 
 import re
+import runpy
 from pathlib import Path
 from typing import Any
 
 import pytest
 from dash import Dash
 
-from clause_review.data.sample import SampleRepository
-from clause_review.domain.answers import Answer
+from clause_review.data.parquet_repository import ParquetRepository
+from clause_review.data.repository import RepositoryError
+from clause_review.domain.answers import Answer, Contract
+from clause_review.ui.answer_list import (
+    ANSWER_COUNT_ID,
+    ANSWER_LIST_ID,
+    CLAUSE_TYPE_FILTER_ID,
+    CONTRACT_FILTER_ID,
+    answer_row,
+)
 from clause_review.ui.app import HEALTH_PATH, create_app
-from clause_review.ui.layout import ANSWER_LIST_ID, PASSAGE_ID, answer_row
-from clause_review.wsgi import server
+from clause_review.ui.layout import (
+    PASSAGE_DETAIL_ID,
+    PASSAGE_HEADING_ID,
+    SHOWN_CONTRACT_ID,
+    VIEWER_ID,
+)
+from scripts.callback_request import callback_request
+
+type Update = dict[str, dict[str, Any]]
 
 
-@pytest.fixture(scope="module")
-def app() -> Dash:
-    return create_app(SampleRepository())
+class RecordingRepository(ParquetRepository):
+    """Remembers which contracts were read, and fails if it is told to."""
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__(folder)
+        self.read: list[str] = []
+        self.broken = False
+
+    def get_contract(self, contract_id: str) -> Contract:
+        if self.broken:
+            raise RepositoryError("The data is gone.")
+        self.read.append(contract_id)
+        return super().get_contract(contract_id)
 
 
-@pytest.fixture(scope="module")
-def answers() -> dict[str, Answer]:
-    return {answer.clause_type: answer for answer in SampleRepository().list_answers()}
+@pytest.fixture
+def recording(data_folder: Path) -> RecordingRepository:
+    return RecordingRepository(data_folder)
 
 
-def select(app: Dash, answer: Answer | None) -> list[dict[str, Any]]:
-    """Select a row in the list and return the parts of the new passage panel."""
-    rows = [] if answer is None else [answer_row(answer)]
-    body: dict[str, Any] = {
-        "output": f"{PASSAGE_ID}.children",
-        "outputs": {"id": PASSAGE_ID, "property": "children"},
-        "inputs": [{"id": ANSWER_LIST_ID, "property": "selectedRows", "value": rows}],
-        "changedPropIds": [f"{ANSWER_LIST_ID}.selectedRows"],
-    }
-    response = app.server.test_client().post("/_dash-update-component", json=body)
+@pytest.fixture
+def app(recording: RecordingRepository) -> Dash:
+    return create_app(recording)
+
+
+def send(app: Dash, output: str, values: dict[str, Any]) -> Update:
+    """Run the callback with this output and return the properties it changes, by component."""
+    client = app.server.test_client()
+    callbacks = client.get("/_dash-dependencies").get_json()
+    response = client.post(
+        "/_dash-update-component", json=callback_request(callbacks, output, values)
+    )
     assert response.status_code == 200
-    panel: list[dict[str, Any]] = response.get_json()["response"][PASSAGE_ID]["children"]
-    return panel
+    update: Update = response.get_json()["response"]
+    return update
 
 
-def test_page_says_that_the_data_is_a_sample(app: Dash) -> None:
+def select(app: Dash, answer: Answer | None, shown_contract: str | None = None) -> Update:
+    """Select a row of the list while the viewer shows a contract."""
+    return send(
+        app,
+        f"{VIEWER_ID}.text",
+        {
+            f"{ANSWER_LIST_ID}.selectedRows": [] if answer is None else [answer_row(answer)],
+            f"{SHOWN_CONTRACT_ID}.data": shown_contract,
+        },
+    )
+
+
+def test_page_names_its_sources_and_contains_no_contract_text(
+    app: Dash, recording: RecordingRepository
+) -> None:
     layout = app.server.test_client().get("/_dash-layout").get_data(as_text=True)
 
-    assert "Sample data" in layout
-    assert "Governing Law" in layout
+    assert "come from a model and can be wrong" in layout
+    assert "CUAD" in layout
+    assert "CC BY 4.0" in layout
+    assert "INVENTED CONTRACT" not in layout
+    assert recording.read == []
 
 
-def test_selecting_an_answer_passes_its_passage_to_the_viewer(
+def test_selecting_an_answer_shows_its_passage_in_the_contract(
     app: Dash, answers: dict[str, Answer]
 ) -> None:
-    heading, viewer = select(app, answers["Governing Law"])
+    update = select(app, answers["invented-002-3"])
 
-    assert heading["props"]["children"] == "Governing Law in Software Support Agreement"
-    assert (viewer["namespace"], viewer["type"]) == ("contract_viewer", "ContractViewer")
-    props = viewer["props"]
-    assert props["quote"] == "governed by the laws of Ireland"
-    assert props["text"][props["start"] : props["end"]] == props["quote"]
-    assert props["label"] == "Text of Software Support Agreement"
+    viewer = update[VIEWER_ID]
+    assert update[PASSAGE_HEADING_ID]["children"] == "Governing Law"
+    assert update[PASSAGE_DETAIL_ID]["children"].startswith("Invented contract 002, confidence ")
+    assert viewer["quote"] == "Governing Law: what contract 2 says about it."
+    assert viewer["text"][viewer["start"] : viewer["end"]] == viewer["quote"]
+    assert viewer["label"] == "Text of Invented contract 002"
+    assert update[SHOWN_CONTRACT_ID]["data"] == "invented-002"
+
+
+def test_text_is_not_read_or_sent_again_for_the_same_contract(
+    app: Dash, recording: RecordingRepository, answers: dict[str, Answer]
+) -> None:
+    update = select(app, answers["invented-001-1"], shown_contract="invented-001")
+
+    assert "text" not in update[VIEWER_ID]
+    assert update[VIEWER_ID]["quote"] == "Renewal Term: what contract 1 says about it."
+    assert recording.read == []
 
 
 def test_answer_without_a_clause_shows_the_contract_without_a_passage(
     app: Dash, answers: dict[str, Answer]
 ) -> None:
-    _, viewer = select(app, answers["Change Of Control"])
+    viewer = select(app, answers["invented-002-2"], shown_contract="invented-001")[VIEWER_ID]
 
-    props = viewer["props"]
-    assert props["text"].startswith("SOFTWARE SUPPORT AGREEMENT")
-    assert (props["start"], props["end"], props["quote"]) == (None, None, None)
+    assert viewer["text"].startswith("INVENTED CONTRACT 2")
+    assert (viewer["start"], viewer["end"], viewer["quote"]) == (None, None, None)
 
 
 def test_without_a_selection_the_page_asks_for_one(app: Dash) -> None:
-    _, hint = select(app, None)
+    update = select(app, None, shown_contract="invented-001")
 
-    assert "Select an answer" in hint["props"]["children"]
+    assert "Select an answer" in update[PASSAGE_DETAIL_ID]["children"]
+    assert update[VIEWER_ID]["text"] is None
+    assert update[SHOWN_CONTRACT_ID]["data"] is None
 
 
-def test_health_path_answers_without_reading_data(monkeypatch: pytest.MonkeyPatch) -> None:
-    repository = SampleRepository()
-    client = create_app(repository).server.test_client()
+def test_contract_that_cannot_be_read_replaces_the_last_one_with_a_message(
+    app: Dash,
+    recording: RecordingRepository,
+    answers: dict[str, Answer],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    recording.broken = True
 
-    def fail(*_: object) -> None:
-        raise OSError("The data is gone.")
+    update = select(app, answers["invented-002-3"], shown_contract="invented-001")
 
-    monkeypatch.setattr(repository, "list_answers", fail)
-    monkeypatch.setattr(repository, "get_contract", fail)
-    response = client.get(HEALTH_PATH)
+    assert "cannot be loaded" in update[PASSAGE_DETAIL_ID]["children"]
+    assert update[VIEWER_ID]["text"] is None
+    assert update[SHOWN_CONTRACT_ID]["data"] is None
+    assert "The data is gone." in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("clause_type", "contract_id", "columns", "count"),
+    [
+        (None, None, set(), "816 answers"),
+        ("Governing Law", None, {"clause_type"}, "102 of 816 answers"),
+        (None, "invented-007", {"contract_id"}, "8 of 816 answers"),
+        ("Governing Law", "invented-007", {"clause_type", "contract_id"}, "1 of 816 answers"),
+    ],
+)
+def test_filters_narrow_the_list_and_say_how_many_answers_are_left(
+    app: Dash, clause_type: str | None, contract_id: str | None, columns: set[str], count: str
+) -> None:
+    update = send(
+        app,
+        f"{ANSWER_LIST_ID}.filterModel",
+        {f"{CLAUSE_TYPE_FILTER_ID}.value": clause_type, f"{CONTRACT_FILTER_ID}.value": contract_id},
+    )
+
+    assert set(update[ANSWER_LIST_ID]["filterModel"]) == columns
+    assert update[ANSWER_COUNT_ID]["children"] == count
+
+
+def test_list_gets_only_the_start_of_a_long_passage(answers: dict[str, Answer]) -> None:
+    answer = answers["invented-002-3"]
+    assert answer.passage is not None
+    long_text = "The  parties\nagree " * 100
+
+    row = answer_row(
+        Answer(
+            answer_id="long",
+            contract_id="c",
+            contract_title="Title",
+            clause_type="Governing Law",
+            confidence=0.5,
+            passage=type(answer.passage)(long_text, 0, len(long_text)),
+        )
+    )
+
+    assert row["answer"].startswith("The parties agree The parties")
+    assert len(row["answer"]) == 121
+
+
+def test_health_path_answers_without_reading_data(
+    app: Dash, recording: RecordingRepository
+) -> None:
+    recording.broken = True
+
+    response = app.server.test_client().get(HEALTH_PATH)
 
     assert response.status_code == 200
     assert response.get_data(as_text=True) == "ok"
 
 
-def test_production_entry_point_serves_the_page() -> None:
-    response = server.test_client().get("/")
+def test_production_entry_point_serves_the_data_folder(
+    monkeypatch: pytest.MonkeyPatch, data_folder: Path
+) -> None:
+    monkeypatch.setenv("DATA_FOLDER", str(data_folder))
 
-    assert response.status_code == 200
-    assert "Contract clause review" in response.get_data(as_text=True)
+    client = runpy.run_module("clause_review.wsgi")["server"].test_client()
+
+    assert "Contract clause review" in client.get("/").get_data(as_text=True)
+    assert "Invented contract 102" in client.get("/_dash-layout").get_data(as_text=True)
+
+
+def test_start_without_data_names_the_missing_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("DATA_FOLDER", str(tmp_path))
+
+    with pytest.raises(SystemExit, match=r"Cannot start the app\. There is no file .*answers"):
+        runpy.run_module("clause_review", run_name="__main__")
 
 
 def test_render_checks_the_health_path() -> None:

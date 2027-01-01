@@ -1,8 +1,10 @@
-# Only what the image needs. Everything else stays out, also local settings and data.
+# Only what the image needs. Everything else stays out, also local settings and downloads.
 *
 !pyproject.toml
 !uv.lock
 !README.md
 !LICENSE
 !src
+!data/contracts.parquet
+!data/answers.parquet
 **/__pycache__
