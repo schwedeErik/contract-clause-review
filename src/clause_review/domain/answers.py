@@ -52,30 +52,3 @@ class Answer:
         """Reject a confidence that is not a share."""
         if not 0 <= self.confidence <= 1:
             raise ValueError(f"Confidence must be between 0 and 1, got {self.confidence}.")
-
-
-@dataclass(frozen=True, slots=True)
-class MarkedText:
-    """A contract text cut into the part before, inside and after a passage."""
-
-    before: str
-    marked: str
-    after: str
-
-
-def mark_passage(contract_text: str, passage: Passage) -> MarkedText:
-    """Cut a contract text around a passage.
-
-    Raises:
-        ValueError: If the contract does not contain the passage at its position. Showing a
-            different passage than the model meant would mislead the reviewer.
-    """
-    if contract_text[passage.start : passage.end] != passage.text:
-        raise ValueError(
-            f"The contract text at {passage.start}-{passage.end} is not the passage's text."
-        )
-    return MarkedText(
-        before=contract_text[: passage.start],
-        marked=passage.text,
-        after=contract_text[passage.end :],
-    )

@@ -6,10 +6,12 @@ from dash import html
 from dash.development.base_component import Component
 from dash_ag_grid import AgGrid
 
-from clause_review.domain.answers import Answer, MarkedText
+from clause_review.domain.answers import Answer, Contract
+from contract_viewer import ContractViewer
 
 ANSWER_LIST_ID = "answer-list"
 PASSAGE_ID = "passage"
+VIEWER_ID = "contract-viewer"
 
 NOT_FOUND = "No clause found"
 
@@ -57,16 +59,21 @@ def page(answers: list[Answer]) -> Component:
     )
 
 
-def passage_view(answer: Answer | None, text: MarkedText | None) -> Children:
-    """Return the source passage of an answer, or a message if there is none to show."""
-    if answer is None:
+def passage_view(answer: Answer | None, contract: Contract | None) -> Children:
+    """Return an answer's contract with the source passage marked, or a request to select one."""
+    if answer is None or contract is None:
         return [html.H2("Source passage"), html.P("Select an answer to see where it comes from.")]
-    heading = html.H2(f"{answer.clause_type} in {answer.contract_title}")
-    if text is None:
-        return [heading, html.P(f"{NOT_FOUND}. The model marked no passage in this contract.")]
+    passage = answer.passage
     return [
-        heading,
-        html.Div([text.before, html.Mark(text.marked), text.after], className="contract-text"),
+        html.H2(f"{answer.clause_type} in {contract.title}"),
+        ContractViewer(
+            id=VIEWER_ID,
+            text=contract.text,
+            start=None if passage is None else passage.start,
+            end=None if passage is None else passage.end,
+            quote=None if passage is None else passage.text,
+            label=f"Text of {contract.title}",
+        ),
     ]
 
 
@@ -111,6 +118,9 @@ def _answer_list(answers: list[Answer]) -> Component:
                 "enableClickSelection": True,
             },
             "domLayout": "autoHeight",
+            # The arrow keys move between the cells. Tab leaves the list, so the contract is a
+            # single step away.
+            "tabToNextCell": {"function": "false"},
         },
         style={"height": None},
     )

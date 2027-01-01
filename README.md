@@ -19,7 +19,7 @@ make run
 ```
 
 Then open <http://127.0.0.1:8050> and select an answer in the list. By keyboard, move with the
-arrow keys and select with the space bar.
+arrow keys, select with the space bar and go on to the contract with the tab key.
 
 ## Scoring
 
@@ -60,10 +60,14 @@ repeats this measurement.
 
 ## Development
 
+Running the app needs no Node, because the built contract viewer is in the repository. The checks
+and changes to the viewer need [Node 24](https://nodejs.org/en/download).
+
 ```bash
 make check   # format, lint, types, tests and build
 make image   # build the Docker image and check it with the limits of the free host
 make fix     # format the code and repair what the linter can repair
+make viewer  # build the contract viewer again after a change in viewer/
 ```
 
 GitHub Actions runs `make check` and `make image` on every pull request.
@@ -74,6 +78,11 @@ GitHub Actions runs `make check` and `make image` on every pull request.
 | `src/clause_review/data` | Reads contracts, answers and expert labels. |
 | `src/clause_review/ui` | The Dash page. |
 | `scripts` | The check of the Docker image. |
+| `viewer` | The contract viewer, a React component in TypeScript, with its tests. |
+| `src/contract_viewer` | The viewer as Dash uses it from Python. Built from `viewer`. |
+
+Why the viewer is a component of its own, and why its build is in the repository:
+[decision 2](docs/decisions/0002-contract-viewer-component.md).
 
 ## Licence
 
