@@ -62,7 +62,7 @@ def test_selecting_an_answer_passes_its_passage_to_the_viewer(
 def test_answer_without_a_clause_shows_the_contract_without_a_passage(
     app: Dash, answers: dict[str, Answer]
 ) -> None:
-    _, viewer = select(app, answers["Change of Control"])
+    _, viewer = select(app, answers["Change Of Control"])
 
     props = viewer["props"]
     assert props["text"].startswith("SOFTWARE SUPPORT AGREEMENT")
