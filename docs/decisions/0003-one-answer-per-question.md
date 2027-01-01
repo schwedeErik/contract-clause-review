@@ -74,7 +74,8 @@ What the confidence says: how clearly the answer beat the other candidates in th
 What it does not say:
 
 - **It is not the chance that the answer is right.** Nothing connects "0.9" with "right nine times
-  out of ten". That has to be measured with the expert labels.
+  out of ten". That has to be measured with the expert labels, and
+  [the result](../results.md#how-far-the-confidence-can-be-trusted) is that it is not.
 - **Similar passages split their share.** If "ends on 1 May" and "ends on 1 May 2027" score the
   same, each gets half. A low confidence can mean "where exactly?" instead of "is it there at all?".
 - **"No clause found" never splits.** It is a single candidate, so its confidence and that of a

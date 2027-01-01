@@ -8,11 +8,14 @@ from zipfile import ZipFile
 import duckdb
 import pytest
 
+from clause_review.data.scoring_input import read_answers, read_labels
 from clause_review.domain.labels import CLAUSE_TYPES
+from clause_review.domain.scoring import Outcome, judge_all, tally, tally_by_clause_type
 from clause_review.prepare_data import EXPECTED_CONTRACTS
 
-DATA_FOLDER = Path(__file__).parent.parent / "data"
-MODEL_ARCHIVE = Path(__file__).parent.parent / "models" / "roberta-base.zip"
+PROJECT = Path(__file__).parent.parent
+DATA_FOLDER = PROJECT / "data"
+MODEL_ARCHIVE = PROJECT / "models" / "roberta-base.zip"
 
 
 def test_every_committed_label_is_in_its_contract() -> None:
@@ -40,7 +43,30 @@ def test_every_question_has_one_committed_answer_that_is_in_its_contract() -> No
     assert all(texts[contract_id][start:end] == text for contract_id, start, end, text in passages)
 
 
-@pytest.mark.skipif(not MODEL_ARCHIVE.exists(), reason="needs the model archive, see README")
+def test_documents_have_the_numbers_of_the_committed_answers() -> None:
+    answers = read_answers(DATA_FOLDER / "answers.parquet")
+    passages = dict(answers)
+    outcomes = judge_all(answers, read_labels(DATA_FOLDER / "labels.parquet"))
+    total = tally(outcomes.values())
+    kinds = (Outcome.WRONG_PASSAGE, Outcome.MISSED_CLAUSE, Outcome.FALSE_FIND)
+    results = (PROJECT / "docs" / "results.md").read_text(encoding="utf-8").replace("**", "")
+    readme = (PROJECT / "README.md").read_text(encoding="utf-8")
+
+    for name, group in [*tally_by_clause_type(outcomes).items(), ("All", total)]:
+        rates = f"{group.error_rate:.1%} | {group.error_rate_of_no_clause:.1%}"
+        counts = " | ".join(str(group.counts[kind]) for kind in kinds)
+        assert f"| {name} | {rates} | {counts} |" in results
+
+    nothing = [outcomes[question] for question, passage in passages.items() if passage is None]
+    assert f"{sum(o.is_right for o in nothing)} of {len(nothing)}" in results
+    assert f"| {total.errors} ({total.error_rate:.1%}) |" in readme
+    for count in (total.answers, *(total.counts[kind] for kind in kinds)):
+        assert f"| {count} |" in readme
+
+
+@pytest.mark.skipif(
+    not MODEL_ARCHIVE.exists(), reason="needs the model archive, see docs/results.md"
+)
 def test_the_committed_answers_are_those_the_authors_published() -> None:
     """The archive of the model contains the authors' own results for the same contracts."""
     with ZipFile(MODEL_ARCHIVE) as archive:
