@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0 (2026-12-31)
+
+The same functions as 0.1.0, explained for somebody who sees the project for the first time.
+
+- **A shorter README,** with a diagram of the parts, the main decisions and the known limits.
+- **Details on their own pages:** [the results](docs/results.md) with the error rates and the
+  confidence, and [Docker and hosting](docs/hosting.md) with the measured memory and sizes.
+- **Checked numbers.** A test calculates the error rates in the README and in the results again from
+  the committed answers.
+
 ## 0.1.0 (2026-12-31)
 
 The first version: a page for checking what a published model found in 102 real, public contracts.
