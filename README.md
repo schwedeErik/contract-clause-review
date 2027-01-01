@@ -116,8 +116,10 @@ flowchart TB
 
 ### Databricks
 
-The app works without it. [docs/databricks.md](docs/databricks.md) has the setup for the Free
-Edition, the tables and the tokens.
+The app works without it. With the settings, it starts with the Parquet files and reads contracts from
+Databricks once that has answered and holds the same data. If Databricks is slow, fails or has no
+quota left, the files answer again. [docs/databricks.md](docs/databricks.md) has the setup for the
+Free Edition, the tables and the tokens.
 
 ```bash
 make databricks          # load contracts, answers and labels into three tables

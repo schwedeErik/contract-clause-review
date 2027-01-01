@@ -1,8 +1,7 @@
 """Runs the loading command against a small imitation of Databricks, without a network."""
 
 import re
-from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import IO
 
@@ -57,7 +56,16 @@ class FakeDatabricks:
     def fetchall(self) -> Sequence[Row]:
         return self.result
 
-    def execute(self, operation: str, *, input_stream: IO[bytes] | None = None) -> None:
+    def cancel(self) -> None:
+        pass
+
+    def execute(
+        self,
+        operation: str,
+        parameters: dict[str, str] | None = None,
+        *,
+        input_stream: IO[bytes] | None = None,
+    ) -> None:
         self.statements.append(operation)
         if len(self.statements) == self.fail_at:
             raise sql.OperationalError("the daily quota is used up")  # type: ignore[no-untyped-call]
@@ -105,11 +113,7 @@ def environment(monkeypatch: pytest.MonkeyPatch, databricks: FakeDatabricks) -> 
     }.items():
         monkeypatch.setenv(f"DATABRICKS_{name}", value)
 
-    @contextmanager
-    def connect(**_: object) -> Iterator[FakeDatabricks]:
-        yield databricks
-
-    monkeypatch.setattr(sql, "connect", connect)
+    monkeypatch.setattr(sql, "connect", lambda **_: databricks)
 
 
 def error_message(folder: Path) -> str:

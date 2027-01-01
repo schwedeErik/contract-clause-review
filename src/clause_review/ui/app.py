@@ -6,7 +6,7 @@ from typing import Any
 from dash import ClientsideFunction, Dash, Input, Output, State, ctx, no_update
 from dash.exceptions import PreventUpdate
 
-from clause_review.data.repository import RepositoryError, ReviewRepository
+from clause_review.data.repository import PageRepository, RepositoryError, Source
 from clause_review.domain.scoring import Question, judge_all
 from clause_review.ui.answer_list import (
     ANSWER_COUNT_ID,
@@ -33,12 +33,13 @@ from clause_review.ui.layout import (
     page,
 )
 from clause_review.ui.overview import ATTENTION_CHART_ID
+from clause_review.ui.source_line import keep_source_line_right
 from clause_review.ui.wording import confidence_text
 
 HEALTH_PATH = "/health"
 
 
-def create_app(repository: ReviewRepository) -> Dash:
+def create_app(repository: PageRepository) -> Dash:
     """Create the app for one source of contracts and answers.
 
     Raises:
@@ -61,7 +62,7 @@ def create_app(repository: ReviewRepository) -> Dash:
         ),
         repository.list_labels(),
     )
-    app.layout = page(list(answers.values()), outcomes)
+    app.layout = page(list(answers.values()), outcomes, repository.source())
 
     def health() -> str:
         # The host restarts the app when this fails, and a restart does not repair data.
@@ -69,6 +70,9 @@ def create_app(repository: ReviewRepository) -> Dash:
         return "ok"
 
     app.server.add_url_rule(HEALTH_PATH, view_func=health)
+
+    if repository.source() is not Source.FILES:  # The files alone never change the line.
+        keep_source_line_right(app, repository, Input(SHOWN_CONTRACT_ID, "data"))
 
     clause_types = {answer.clause_type for answer in answers.values()}
 
