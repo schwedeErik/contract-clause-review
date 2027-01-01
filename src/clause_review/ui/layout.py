@@ -50,12 +50,14 @@ def _header() -> Component:
             html.P("Check what a model found in a contract, and where it found it."),
             html.P(
                 [
-                    "The answers come from a model and can be wrong. The contracts come from ",
+                    "These are real, public contracts from ",
                     html.A("CUAD", href="https://www.atticusprojectai.org/cuad"),
-                    " by The Atticus Project, as do the expert labels the model is measured "
-                    "against (",
+                    " by The Atticus Project. The answers come from a ",
+                    html.A("published model", href="https://zenodo.org/records/4599830"),
+                    " by the same authors. They can be wrong, and nobody has corrected them. "
+                    "Contracts and model: ",
                     html.A("CC BY 4.0", href="https://creativecommons.org/licenses/by/4.0/"),
-                    ").",
+                    ".",
                 ],
                 className="notice",
             ),
@@ -65,10 +67,11 @@ def _header() -> Component:
 
 def _chart(answers: Sequence[Answer]) -> list[Component]:
     return [
-        html.H2("How sure the model is"),
+        html.H2("Confidence by clause type"),
         html.P(
-            "Each mark is one answer. Clauses with the lowest median confidence are on top. "
-            "The list below has the same values."
+            "Each mark is one answer. The confidence says how clearly the answer beat the other "
+            "candidates in the same contract. It is not the chance that the answer is right. "
+            "On top are the clauses whose passages have the lowest median confidence."
         ),
         dcc.Graph(
             figure=confidence_chart(answers),

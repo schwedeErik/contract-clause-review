@@ -24,6 +24,7 @@ from clause_review.ui.layout import (
     VIEWER_ID,
     page,
 )
+from clause_review.ui.wording import confidence_text
 
 HEALTH_PATH = "/health"
 
@@ -105,7 +106,7 @@ def create_app(repository: ReviewRepository) -> Dash:
         passage = answer.passage
         return {
             "heading": answer.clause_type,
-            "detail": f"{answer.contract_title}, confidence {answer.confidence:.0%}",
+            "detail": f"{answer.contract_title}, confidence {confidence_text(answer.confidence)}",
             "text": text,
             "start": None if passage is None else passage.start,
             "end": None if passage is None else passage.end,

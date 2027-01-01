@@ -1,4 +1,4 @@
-"""The chart that shows for which clause types the model is unsure."""
+"""The chart that shows for which clause types the answers won clearly."""
 
 from collections import defaultdict
 from collections.abc import Sequence
@@ -7,9 +7,7 @@ from statistics import median
 import plotly.graph_objects as go
 
 from clause_review.domain.answers import Answer
-
-FOUND = "Clause found"
-NOT_FOUND = "No clause found"
+from clause_review.ui.wording import FOUND, NOT_FOUND, confidence_text
 
 _COLOURS = {FOUND: "#1f5fbf", NOT_FOUND: "#b45309"}
 # The shape tells the two apart without the colour.
@@ -21,8 +19,8 @@ _LONGEST_LABEL = 20
 def confidence_chart(answers: Sequence[Answer]) -> go.Figure:
     """Return one dot per answer, by clause type and confidence.
 
-    The clause type with the lowest median confidence is on top. Found and not found have a lane
-    each, because a low confidence means something else for each of them.
+    The clause type whose passages have the lowest median confidence is on top. Found and not found
+    have a lane each, because their confidences do not compare well.
     """
     figure = go.Figure(
         [
@@ -68,13 +66,17 @@ def confidence_chart(answers: Sequence[Answer]) -> go.Figure:
 
 
 def clause_types_by_confidence(answers: Sequence[Answer]) -> list[str]:
-    """Return the clause types, the one with the lowest median confidence first."""
+    """Return the clause types, the one whose passages have the lowest median confidence first.
+
+    "No clause found" does not count, because its confidence and that of a passage do not compare
+    well. Clause types without any passage come last.
+    """
     confidences: defaultdict[str, list[float]] = defaultdict(list)
     for answer in answers:
-        confidences[answer.clause_type].append(answer.confidence)
-    return sorted(
-        confidences, key=lambda clause_type: (median(confidences[clause_type]), clause_type)
-    )
+        if answer.passage is not None:
+            confidences[answer.clause_type].append(answer.confidence)
+    found = sorted(confidences, key=lambda name: (median(confidences[name]), name))
+    return [*found, *sorted({answer.clause_type for answer in answers} - set(found))]
 
 
 def _result(answer: Answer) -> str:
@@ -100,7 +102,8 @@ def _dots(name: str, answers: Sequence[Answer]) -> go.Box:
             "opacity": 0.6,
         },
         hoveron="points",
-        hovertemplate="%{y}<br>%{x:.0%}",
+        text=[confidence_text(answer.confidence) for answer in answers],
+        hovertemplate="%{y}<br>%{text}",
     )
 
 

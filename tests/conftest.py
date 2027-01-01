@@ -1,12 +1,10 @@
 """Invented contracts and answers, in as many files and rows as the real ones."""
 
-from collections.abc import Sequence
 from pathlib import Path
 
-import duckdb
 import pytest
 
-from clause_review.data.parquet import write_contracts
+from clause_review.data.parquet import write_answers, write_contracts
 from clause_review.data.parquet_repository import ParquetRepository
 from clause_review.domain.answers import Answer, Contract, Passage
 from clause_review.domain.labels import CLAUSE_TYPES
@@ -46,28 +44,6 @@ def write_invented_data(folder: Path) -> None:
             for number, clause_type in enumerate(CLAUSE_TYPES)
         ],
     )
-
-
-def write_answers(path: Path, answers: Sequence[Answer]) -> None:
-    rows = [
-        (
-            answer.answer_id,
-            answer.contract_id,
-            answer.clause_type,
-            answer.confidence,
-            answer.passage and answer.passage.start,
-            answer.passage and answer.passage.end,
-            answer.passage and answer.passage.text,
-        )
-        for answer in answers
-    ]
-    with duckdb.connect() as connection:
-        connection.execute(
-            "CREATE TABLE answers (answer_id TEXT, contract_id TEXT, clause_type TEXT, "
-            'confidence DOUBLE, "start" BIGINT, "end" BIGINT, "text" TEXT)'
-        )
-        connection.executemany("INSERT INTO answers VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
-        connection.table("answers").write_parquet(str(path))
 
 
 def _contract(number: int) -> Contract:

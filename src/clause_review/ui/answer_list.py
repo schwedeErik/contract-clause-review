@@ -8,7 +8,7 @@ from dash.development.base_component import Component
 from dash_ag_grid import AgGrid
 
 from clause_review.domain.answers import Answer
-from clause_review.ui.chart import NOT_FOUND
+from clause_review.ui.wording import NOT_FOUND, confidence_text
 
 ANSWER_LIST_ID = "answer-list"
 ANSWER_COUNT_ID = "answer-count"
@@ -27,6 +27,7 @@ class AnswerRow(TypedDict):
     clause_type: str
     answer: str
     confidence: float
+    confidence_text: str
     contract: str
 
 
@@ -38,6 +39,7 @@ def answer_row(answer: Answer) -> AnswerRow:
         clause_type=answer.clause_type,
         answer=NOT_FOUND if answer.passage is None else _preview(answer.passage.text),
         confidence=answer.confidence,
+        confidence_text=confidence_text(answer.confidence),
         contract=answer.contract_title,
     )
 
@@ -124,7 +126,7 @@ def _grid(answers: Sequence[Answer]) -> Component:
                 "width": 122,
                 "resizable": False,
                 "sort": "asc",
-                "valueFormatter": {"function": "d3.format('.0%')(params.value)"},
+                "valueFormatter": {"function": "params.data.confidence_text"},
             },
             {"field": "contract", "headerName": "Contract", "flex": 2, "minWidth": 130},
             # Two contracts could have the same title, so the filter needs the id.

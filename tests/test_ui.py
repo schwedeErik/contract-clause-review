@@ -25,6 +25,7 @@ from clause_review.ui.layout import (
     SHOWN_CONTRACT_ID,
     VIEWER_ID,
 )
+from clause_review.ui.wording import confidence_text
 from scripts.callback_request import callback_request
 
 type Update = dict[str, dict[str, Any]]
@@ -84,7 +85,8 @@ def test_page_names_its_sources_and_contains_no_contract_text(
 ) -> None:
     layout = app.server.test_client().get("/_dash-layout").get_data(as_text=True)
 
-    assert "come from a model and can be wrong" in layout
+    assert "They can be wrong, and nobody has corrected them." in layout
+    assert "It is not the chance that the answer is right." in layout
     assert "CUAD" in layout
     assert "CC BY 4.0" in layout
     assert "INVENTED CONTRACT" not in layout
@@ -188,6 +190,13 @@ def test_list_gets_only_the_start_of_a_long_passage(answers: dict[str, Answer]) 
 
     assert row["answer"].startswith("The parties agree The parties")
     assert len(row["answer"]) == 121
+
+
+@pytest.mark.parametrize(
+    ("confidence", "text"), [(0.137, "14%"), (0.994, "99%"), (0.996, ">99%"), (1.0, ">99%")]
+)
+def test_confidence_never_reads_as_certain(confidence: float, text: str) -> None:
+    assert confidence_text(confidence) == text
 
 
 def test_health_path_answers_without_reading_data(
