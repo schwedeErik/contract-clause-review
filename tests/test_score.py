@@ -17,15 +17,15 @@ LABELS: list[Row] = [
     ("a", "Expiration Date", 50, 61, "ends in May"),
     ("a", "Expiration Date", 90, 102, "ends in June"),
     ("b", "Governing Law", 10, 41, LAW),
-    ("b", "Cap on Liability", 60, 78, "limited to the fee"),
+    ("b", "Cap On Liability", 60, 78, "limited to the fee"),
 ]
 ANSWERS: list[Row] = [
     ("1", "a", "Governing Law", 0.9, 10, 41, LAW),
     ("2", "a", "Expiration Date", 0.8, 90, 102, "ends in June"),
-    ("3", "a", "Cap on Liability", 0.7, 20, 28, "no limit"),
+    ("3", "a", "Cap On Liability", 0.7, 20, 28, "no limit"),
     ("4", "b", "Governing Law", 0.6, None, None, None),
     ("5", "b", "Expiration Date", 0.5, None, None, None),
-    ("6", "b", "Cap on Liability", 0.4, 90, 99, "two years"),
+    ("6", "b", "Cap On Liability", 0.4, 90, 99, "two years"),
 ]
 
 
@@ -70,7 +70,7 @@ def test_command_prints_the_error_rate_per_clause_type(
 
     assert capsys.readouterr().out.splitlines() == [
         "Clause type       Answers  Error rate  Wrong passage  Missed clause  False find",
-        "Cap on Liability        2      100.0%              1              0           1",
+        "Cap On Liability        2      100.0%              1              0           1",
         "Expiration Date         2        0.0%              0              0           0",
         "Governing Law           2       50.0%              0              1           0",
         "All                     6       50.0%              1              1           1",
@@ -112,7 +112,7 @@ def test_missing_answer_is_named(tmp_path: Path) -> None:
     write_labels(tmp_path, LABELS)
     write_answers(tmp_path, ANSWERS[:-1])
 
-    assert "b / Cap on Liability: 0 answers" in error_message(tmp_path)
+    assert "b / Cap On Liability: 0 answers" in error_message(tmp_path)
 
 
 def test_second_answer_is_named(tmp_path: Path) -> None:
