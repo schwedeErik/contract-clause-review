@@ -33,6 +33,28 @@ CUAD is published by The Atticus Project under
 [CUAD: An Expert-Annotated NLP Dataset for Legal Contract Review](https://arxiv.org/abs/2103.06268),
 2021.
 
+## Model answers
+
+```bash
+make answers   # ask the model about every contract and write data/answers.parquet
+```
+
+The model is a RoBERTa that the authors of CUAD trained to find clauses. For each of the 102
+contracts and eight clause types, it gives one answer: a passage or "no clause found", with a
+confidence. [The decision record](docs/decisions/0003-one-answer-per-question.md) explains how the
+answer is chosen and what the confidence does not say.
+
+Before the first run, download
+[`roberta-base.zip`](https://zenodo.org/records/4599830/files/roberta-base.zip) (447 MB) and save it
+as `models/roberta-base.zip`. The command checks it against a pinned checksum. The model libraries
+are in a dependency group of their own, so neither the app nor its Docker image contains them.
+
+The run takes hours without a graphics card. If it is interrupted, the same command continues after
+the last finished answer. `MODEL_THREADS=4 make answers` limits the processor use.
+
+The model is published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): Hendrycks,
+Burns, Chen and Ball, [CUAD Finetuned Models](https://zenodo.org/records/4599830), 2021.
+
 ## Scoring
 
 ```bash
@@ -76,18 +98,21 @@ Running the app needs no Node, because the built contract viewer is in the repos
 and changes to the viewer need [Node 24](https://nodejs.org/en/download).
 
 ```bash
-make check   # format, lint, types, tests and build
-make image   # build the Docker image and check it with the limits of the free host
-make fix     # format the code and repair what the linter can repair
-make viewer  # build the contract viewer again after a change in viewer/
+make check        # format, lint, types, tests and build
+make check-model  # test the code around the model, installs PyTorch first
+make image        # build the Docker image and check it with the limits of the free host
+make fix          # format the code and repair what the linter can repair
+make viewer       # build the contract viewer again after a change in viewer/
 ```
 
-GitHub Actions runs `make check` and `make image` on every pull request.
+GitHub Actions runs `make check` and `make image` on every pull request. The tests of
+`make check-model` are skipped there, because PyTorch is not installed.
 
 | Folder | Job |
 |---|---|
 | `src/clause_review/domain` | Contracts, answers and rules. Imports no framework. |
 | `src/clause_review/data` | Reads and writes contracts, answers and expert labels. |
+| `src/clause_review/model` | Reads the published model and runs it. Not used by the app. |
 | `src/clause_review/ui` | The Dash page. |
 | `scripts` | The check of the Docker image. |
 | `viewer` | The contract viewer, a React component in TypeScript, with its tests. |

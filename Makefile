@@ -1,4 +1,4 @@
-.PHONY: run data score viewer viewer-build check check-python check-viewer format lint types test build image fix
+.PHONY: run data answers score viewer viewer-build check check-python check-viewer check-model format lint types test build image fix
 
 # What the app needs from the build of viewer/.
 VIEWER_FILES = ContractViewer.py contract_viewer.min.js contract_viewer.css
@@ -9,12 +9,19 @@ run: ## Start the app on http://127.0.0.1:8050
 data: ## Download CUAD and write its contracts and expert labels to data/
 	uv run python -m clause_review.prepare_data
 
+answers: ## Ask the published model about all contracts, which takes hours, and write data/answers.parquet
+	uv run --group model python -m clause_review.answer_contracts
+
 score: ## Print the model's error rate per clause type, from the files in data/
 	uv run python -m clause_review.score
 
 check: check-python check-viewer ## Run every check except the Docker image
 
 check-python: format lint types test build
+
+# Not part of `check`, because it downloads PyTorch.
+check-model: ## Test the code around the model with the model libraries, but without the model
+	uv run --group model pytest tests/test_roberta.py
 
 format:
 	uv run ruff format --check .
