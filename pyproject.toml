@@ -26,7 +26,11 @@ module-name = ["clause_review", "contract_viewer"]
 [tool.ruff]
 line-length = 100
 # Written by dash-generate-components.
-extend-exclude = ["src/contract_viewer/ContractViewer.py"]
+extend-exclude = [
+    "src/contract_viewer/ContractViewer.py",
+    "src/contract_viewer/DecisionBar.py",
+    "src/contract_viewer/DecisionProgress.py",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "PTH", "RUF", "D"]
@@ -50,7 +54,11 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # Written by dash-generate-components, which does not type everything.
-module = "contract_viewer.ContractViewer"
+module = [
+    "contract_viewer.ContractViewer",
+    "contract_viewer.DecisionBar",
+    "contract_viewer.DecisionProgress",
+]
 ignore_errors = true
 
 [[tool.mypy.overrides]]

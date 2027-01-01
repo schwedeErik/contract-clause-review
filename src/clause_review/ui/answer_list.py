@@ -11,9 +11,11 @@ from clause_review.domain.answers import Answer
 from clause_review.domain.triage import UNCERTAIN_BELOW
 from clause_review.ui.filters import Result
 from clause_review.ui.wording import NOT_FOUND, UNCERTAIN, confidence_text
+from contract_viewer import DecisionProgress
 
 ANSWER_LIST_ID = "answer-list"
 ANSWER_COUNT_ID = "answer-count"
+DECISION_PROGRESS_ID = "decision-progress"
 CLAUSE_TYPE_FILTER_ID = "clause-type-filter"
 CONTRACT_FILTER_ID = "contract-filter"
 RESULT_FILTER_ID = "result-filter"
@@ -24,7 +26,10 @@ _LONGEST_PREVIEW = 120
 
 
 class AnswerRow(TypedDict):
-    """One row of the answer list, as the browser sends it back."""
+    """One row of the answer list, as the browser sends it back.
+
+    `viewer/src/ClauseCell.tsx` reads some of the fields.
+    """
 
     answer_id: str
     contract_id: str
@@ -49,9 +54,12 @@ def answer_row(answer: Answer) -> AnswerRow:
 
 
 def answer_list(answers: Sequence[Answer]) -> list[Component]:
-    """Return the filters, the number of answers and the list, lowest confidence first."""
+    """Return the progress, the filters and the list of answers, lowest confidence first."""
     contracts = {answer.contract_id: answer.contract_title for answer in answers}
     return [
+        DecisionProgress(
+            id=DECISION_PROGRESS_ID, answerIds=[answer.answer_id for answer in answers]
+        ),
         html.Div(
             [
                 _filter(
@@ -121,6 +129,9 @@ def _grid(answers: Sequence[Answer]) -> Component:
                 "field": "clause_type",
                 "headerName": "Clause",
                 "filter": "agTextColumnFilter",
+                # From viewer/src/ClauseCell.tsx. It adds the visitor's decision, which is not in
+                # the row because Dash sends selected rows to the server.
+                "cellRenderer": "ClauseCell",
                 "flex": 2,
                 "minWidth": 106,
                 "wrapText": True,

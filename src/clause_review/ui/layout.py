@@ -7,18 +7,20 @@ from dash.development.base_component import Component
 
 from clause_review.domain.answers import Answer
 from clause_review.domain.scoring import Outcome, Question
-from clause_review.ui.answer_list import answer_list
+from clause_review.ui.answer_list import ANSWER_LIST_ID, answer_list
 from clause_review.ui.filters import REVIEW_PATH
 from clause_review.ui.overview import overview
-from contract_viewer import ContractViewer
+from contract_viewer import ContractViewer, DecisionBar
 
 ADDRESS_ID = "address"
 # assets/pages.js uses these two as well.
 OVERVIEW_ID = "overview"
 REVIEW_ID = "review"
+PASSAGE_PANEL_ID = "passage-panel"
 PASSAGE_HEADING_ID = "passage-heading"
 PASSAGE_DETAIL_ID = "passage-detail"
 VIEWER_ID = "contract-viewer"
+DECISION_BAR_ID = "decision-bar"
 SHOWN_CONTRACT_ID = "shown-contract"
 
 NO_SELECTION_HEADING = "Source passage"
@@ -44,7 +46,8 @@ def page(answers: Sequence[Answer], outcomes: Mapping[Question, Outcome]) -> Com
 def _review(answers: Sequence[Answer]) -> list[Component]:
     return [
         html.Section([html.H2("Answers"), *answer_list(answers)], className="panel"),
-        html.Section(_passage(), className="panel passage"),
+        # A click on the panel gives it the focus, so the keys of the decision bar work there.
+        html.Section(_passage(), id=PASSAGE_PANEL_ID, className="panel passage", tabIndex=-1),
     ]
 
 
@@ -79,6 +82,7 @@ def _passage() -> list[Component]:
     return [
         html.H2(NO_SELECTION_HEADING, id=PASSAGE_HEADING_ID),
         html.P(NO_SELECTION_DETAIL, id=PASSAGE_DETAIL_ID),
+        DecisionBar(id=DECISION_BAR_ID, listId=ANSWER_LIST_ID, panelId=PASSAGE_PANEL_ID),
         ContractViewer(id=VIEWER_ID),
         dcc.Store(id=SHOWN_CONTRACT_ID),
     ]

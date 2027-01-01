@@ -21,6 +21,7 @@ from clause_review.ui.answer_list import (
 )
 from clause_review.ui.app import HEALTH_PATH, create_app
 from clause_review.ui.layout import (
+    DECISION_BAR_ID,
     PASSAGE_DETAIL_ID,
     PASSAGE_HEADING_ID,
     SHOWN_CONTRACT_ID,
@@ -120,6 +121,7 @@ def test_selecting_an_answer_shows_its_passage_in_the_contract(
     assert viewer["text"][viewer["start"] : viewer["end"]] == viewer["quote"]
     assert viewer["label"] == "Text of Invented contract 002"
     assert update[SHOWN_CONTRACT_ID]["data"] == "invented-002"
+    assert update[DECISION_BAR_ID]["answerId"] == "invented-002-3"
 
 
 def test_text_is_not_read_or_sent_again_for_the_same_contract(
@@ -147,6 +149,7 @@ def test_without_a_selection_the_page_asks_for_one(app: Dash) -> None:
     assert "Select an answer" in update[PASSAGE_DETAIL_ID]["children"]
     assert update[VIEWER_ID]["text"] is None
     assert update[SHOWN_CONTRACT_ID]["data"] is None
+    assert update[DECISION_BAR_ID]["answerId"] is None
 
 
 def test_contract_that_cannot_be_read_replaces_the_last_one_with_a_message(
@@ -162,6 +165,7 @@ def test_contract_that_cannot_be_read_replaces_the_last_one_with_a_message(
     assert "cannot be loaded" in update[PASSAGE_DETAIL_ID]["children"]
     assert update[VIEWER_ID]["text"] is None
     assert update[SHOWN_CONTRACT_ID]["data"] is None
+    assert update[DECISION_BAR_ID]["answerId"] is None
     assert "The data is gone." in caplog.text
 
 

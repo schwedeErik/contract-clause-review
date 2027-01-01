@@ -21,6 +21,7 @@ from clause_review.ui.answer_list import (
 from clause_review.ui.filters import Filters, Result, read_link
 from clause_review.ui.layout import (
     ADDRESS_ID,
+    DECISION_BAR_ID,
     NO_SELECTION_DETAIL,
     NO_SELECTION_HEADING,
     OVERVIEW_ID,
@@ -124,6 +125,7 @@ def create_app(repository: ReviewRepository) -> Dash:
             "quote": Output(VIEWER_ID, "quote"),
             "label": Output(VIEWER_ID, "label"),
             "shown_contract": Output(SHOWN_CONTRACT_ID, "data"),
+            "shown_answer": Output(DECISION_BAR_ID, "answerId"),
         },
         inputs={
             "selected_rows": Input(ANSWER_LIST_ID, "selectedRows"),
@@ -159,6 +161,7 @@ def create_app(repository: ReviewRepository) -> Dash:
             "quote": None if passage is None else passage.text,
             "label": f"Text of {answer.contract_title}",
             "shown_contract": answer.contract_id,
+            "shown_answer": answer.answer_id,
         }
 
     return app
@@ -174,4 +177,5 @@ def _empty_panel(heading: str, detail: str) -> dict[str, Any]:
         "quote": None,
         "label": None,
         "shown_contract": None,
+        "shown_answer": None,
     }
