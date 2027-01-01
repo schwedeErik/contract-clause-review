@@ -4,11 +4,21 @@ import ast
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from clause_review import ui
-from clause_review.ui.chart_template import FONT, INK, MARKS, PAPER, TEMPLATE, new_chart
+from clause_review.ui.chart_template import (
+    BARS,
+    DOTS,
+    FONT,
+    INK,
+    INK_SOFT,
+    PAPER,
+    TEMPLATE,
+    new_chart,
+)
 from clause_review.ui.contrast import blend, contrast_ratio
 
 UI_FOLDER = Path(str(ui.__file__)).parent
@@ -26,15 +36,20 @@ def test_text_can_be_read() -> None:
     assert contrast_ratio(layout.hoverlabel.font.color, layout.hoverlabel.bgcolor) >= 4.5
 
 
-@pytest.mark.parametrize("name", MARKS)
-def test_marks_can_be_seen(name: str) -> None:
-    mark = MARKS[name]
-
+@pytest.mark.parametrize("mark", [*DOTS.values(), *BARS.values()])
+def test_marks_can_be_seen(mark: dict[str, Any]) -> None:
     assert contrast_ratio(blend(mark["color"], mark.get("opacity", 1), PAPER), PAPER) >= 3
 
 
-def test_marks_differ_in_more_than_their_colour() -> None:
-    without_colour = [{**mark, "color": None} for mark in MARKS.values()]
+@pytest.mark.parametrize("mark", [mark for mark in BARS.values() if "pattern" in mark])
+def test_a_pattern_lies_on_the_colour_of_its_bar(mark: dict[str, Any]) -> None:
+    # Otherwise Plotly draws only the lines of the pattern, and white lines cannot be seen.
+    assert mark["pattern"].get("fillmode") == "overlay"
+
+
+@pytest.mark.parametrize("marks", [DOTS, BARS])
+def test_marks_differ_in_more_than_their_colour(marks: dict[str, dict[str, Any]]) -> None:
+    without_colour = [{**mark, "color": None} for mark in marks.values()]
 
     assert all(without_colour.count(mark) == 1 for mark in without_colour)
 
@@ -43,6 +58,7 @@ def test_charts_and_page_have_the_same_colours_and_font() -> None:
     style = (UI_FOLDER / "assets" / "style.css").read_text(encoding="utf-8")
 
     assert f"--ink: {INK};" in style
+    assert f"--ink-soft: {INK_SOFT};" in style
     assert f"--paper: {PAPER};" in style
     assert f"font-family: {FONT};" in style
 
@@ -81,7 +97,7 @@ def test_the_search_finds_a_style_outside_the_template(code: str) -> None:
 @pytest.mark.parametrize(
     "code",
     [
-        'go.Bar(marker=MARKS["found"])',
+        'go.Bar(marker=BARS["found"])',
         'go.Box(line={"color": INVISIBLE})',
         'go.Bar(hovertemplate="%{x}")',
         "def chart() -> go.Figure: ...",
