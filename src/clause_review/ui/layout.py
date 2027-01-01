@@ -6,13 +6,15 @@ from dash import dcc, html
 from dash.development.base_component import Component
 
 from clause_review.domain.answers import Answer
-from clause_review.ui.answer_list import answer_list
+from clause_review.ui.answer_list import ANSWER_LIST_ID, answer_list
 from clause_review.ui.chart import confidence_chart
-from contract_viewer import ContractViewer
+from contract_viewer import ContractViewer, DecisionBar
 
+PASSAGE_PANEL_ID = "passage-panel"
 PASSAGE_HEADING_ID = "passage-heading"
 PASSAGE_DETAIL_ID = "passage-detail"
 VIEWER_ID = "contract-viewer"
+DECISION_BAR_ID = "decision-bar"
 SHOWN_CONTRACT_ID = "shown-contract"
 
 NO_SELECTION_HEADING = "Source passage"
@@ -36,7 +38,7 @@ def page(answers: Sequence[Answer]) -> Component:
                         ],
                         className="column",
                     ),
-                    html.Section(_passage(), className="panel passage"),
+                    html.Section(_passage(), id=PASSAGE_PANEL_ID, className="panel passage"),
                 ]
             ),
         ],
@@ -91,6 +93,7 @@ def _passage() -> list[Component]:
     return [
         html.H2(NO_SELECTION_HEADING, id=PASSAGE_HEADING_ID),
         html.P(NO_SELECTION_DETAIL, id=PASSAGE_DETAIL_ID),
+        DecisionBar(id=DECISION_BAR_ID, listId=ANSWER_LIST_ID, panelId=PASSAGE_PANEL_ID),
         ContractViewer(id=VIEWER_ID),
         dcc.Store(id=SHOWN_CONTRACT_ID),
     ]

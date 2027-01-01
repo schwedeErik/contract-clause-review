@@ -9,9 +9,11 @@ from dash_ag_grid import AgGrid
 
 from clause_review.domain.answers import Answer
 from clause_review.ui.wording import NOT_FOUND, confidence_text
+from contract_viewer import DecisionProgress
 
 ANSWER_LIST_ID = "answer-list"
 ANSWER_COUNT_ID = "answer-count"
+DECISION_PROGRESS_ID = "decision-progress"
 CLAUSE_TYPE_FILTER_ID = "clause-type-filter"
 CONTRACT_FILTER_ID = "contract-filter"
 
@@ -20,7 +22,10 @@ _LONGEST_PREVIEW = 120
 
 
 class AnswerRow(TypedDict):
-    """One row of the answer list, as the browser sends it back."""
+    """One row of the answer list, as the browser sends it back.
+
+    `viewer/src/ClauseCell.tsx` reads some of the fields.
+    """
 
     answer_id: str
     contract_id: str
@@ -45,7 +50,7 @@ def answer_row(answer: Answer) -> AnswerRow:
 
 
 def answer_list(answers: Sequence[Answer]) -> list[Component]:
-    """Return the filters, the number of answers and the list, lowest confidence first."""
+    """Return the filters, the counts and the list of answers, lowest confidence first."""
     contracts = {answer.contract_id: answer.contract_title for answer in answers}
     return [
         html.Div(
@@ -60,6 +65,9 @@ def answer_list(answers: Sequence[Answer]) -> list[Component]:
             className="filters",
         ),
         html.P(count_text(len(answers), len(answers)), id=ANSWER_COUNT_ID, role="status"),
+        DecisionProgress(
+            id=DECISION_PROGRESS_ID, answerIds=[answer.answer_id for answer in answers]
+        ),
         html.Div(_grid(answers), className="answer-list"),
     ]
 
@@ -113,6 +121,9 @@ def _grid(answers: Sequence[Answer]) -> Component:
                 "field": "clause_type",
                 "headerName": "Clause",
                 "filter": "agTextColumnFilter",
+                # From viewer/src/ClauseCell.tsx. It adds the visitor's decision, which is not in
+                # the row because Dash sends selected rows to the server.
+                "cellRenderer": "ClauseCell",
                 "flex": 2,
                 "minWidth": 106,
                 "wrapText": True,

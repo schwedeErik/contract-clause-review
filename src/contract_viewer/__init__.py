@@ -1,4 +1,4 @@
-"""The contract viewer as a Dash component.
+"""The Dash components of this app: the contract viewer and the visitor's decisions.
 
 The other files in this folder are built from `viewer/`. Change them there and run `make viewer`.
 """
@@ -6,8 +6,10 @@ The other files in this folder are built from `viewer/`. Change them there and r
 from importlib.metadata import version
 
 from contract_viewer.ContractViewer import ContractViewer
+from contract_viewer.DecisionBar import DecisionBar
+from contract_viewer.DecisionProgress import DecisionProgress
 
-__all__ = ["ContractViewer"]
+__all__ = ["ContractViewer", "DecisionBar", "DecisionProgress"]
 
 # Dash reads these three names to put the files on every page. The version is part of their URL.
 __version__ = version("clause-review")
