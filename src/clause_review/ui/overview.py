@@ -1,28 +1,32 @@
-"""The overview page: where the model finds nothing or is uncertain."""
+"""The overview page: where the model finds nothing or is uncertain, and how often it is right."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from dash import dcc, html
 from dash.development.base_component import Component
 
 from clause_review.domain.answers import Answer
+from clause_review.domain.calibration import SMALL_GROUP, ConfidenceGroup, group_by_confidence
+from clause_review.domain.scoring import Outcome, Question
 from clause_review.domain.triage import UNCERTAIN_BELOW, count_by_clause_type
+from clause_review.ui.calibration_chart import calibration_chart
 from clause_review.ui.chart import (
     attention_chart,
     clause_types_by_confidence,
     confidence_chart,
 )
 from clause_review.ui.filters import Result, review_link
-from clause_review.ui.wording import NOT_FOUND, UNCERTAIN
+from clause_review.ui.wording import FOUND, NOT_FOUND, UNCERTAIN, group_text
 
 ATTENTION_CHART_ID = "attention-chart"
 
 
-def overview(answers: Sequence[Answer]) -> list[Component]:
-    """Return the panels of the overview page."""
+def overview(answers: Sequence[Answer], outcomes: Mapping[Question, Outcome]) -> list[Component]:
+    """Return the panels of the overview page. `outcomes` says which answers are right."""
     return [
         html.Section([*_attention(answers), _table(answers)], className="panel"),
-        html.Section(_confidence(answers), className="panel"),
+        html.Section(_calibration(answers, outcomes), className="panel"),
+        html.Section(_confidence(answers), className="panel wide"),
     ]
 
 
@@ -71,6 +75,71 @@ def _row(name: str, not_found: int, uncertain: int, clause_type: str | None) -> 
     )
 
 
+def _calibration(
+    answers: Sequence[Answer], outcomes: Mapping[Question, Outcome]
+) -> list[Component]:
+    def groups(found: bool) -> list[ConfidenceGroup]:
+        return group_by_confidence(
+            (answer.confidence, outcomes[Question(answer.contract_id, answer.clause_type)].is_right)
+            for answer in answers
+            if (answer.passage is not None) is found
+        )
+
+    by_result = {FOUND: groups(found=True), NOT_FOUND: groups(found=False)}
+    right = sum(outcome.is_right for outcome in outcomes.values())
+    return [
+        html.H2("Confidence and right answers"),
+        html.P(
+            f"Legal experts marked the same contracts. Measured against them, {right} of "
+            f"{len(outcomes)} answers are right. A dot is the share of right answers in a group "
+            "with similar confidence, and its line is the 95% interval: where the share may "
+            "plausibly lie."
+        ),
+        html.P(
+            "If the confidence were the chance of being right, the dots would lie on the grey bars."
+        ),
+        _graph(calibration_chart(by_result), "calibration-chart", height="32rem"),
+        _calibration_table(by_result),
+        html.P(f"* Fewer than {SMALL_GROUP} answers, so the share is weak evidence."),
+    ]
+
+
+def _calibration_table(by_result: Mapping[str, Sequence[ConfidenceGroup]]) -> Component:
+    """Return the numbers of the chart as text."""
+    cells = {
+        (name, group.lowest, group.highest): _share_text(group.right, group.answers)
+        + ("*" if group.is_small else "")
+        for name, groups in by_result.items()
+        for group in groups
+    }
+    limits = sorted({(lowest, highest) for _, lowest, highest in cells})
+    rows = [
+        (group_text(*limit), *(cells.get((name, *limit), "none") for name in by_result))
+        for limit in limits
+    ]
+    total = [
+        _share_text(sum(group.right for group in groups), sum(group.answers for group in groups))
+        for groups in by_result.values()
+    ]
+    head = [html.Th(name, scope="col") for name in ("Confidence", *by_result)]
+    return html.Table(
+        [
+            html.Caption("Right answers in each group"),
+            html.Thead(html.Tr(head)),
+            html.Tbody(
+                [
+                    html.Tr([html.Th(name, scope="row"), *(html.Td(text) for text in texts)])
+                    for name, *texts in [*rows, ("All", *total)]
+                ]
+            ),
+        ]
+    )
+
+
+def _share_text(right: int, answers: int) -> str:
+    return f"{right} of {answers} ({right / answers:.0%})" if answers else "none"
+
+
 def _confidence(answers: Sequence[Answer]) -> list[Component]:
     return [
         html.H2("Confidence by clause type"),
@@ -83,13 +152,13 @@ def _confidence(answers: Sequence[Answer]) -> list[Component]:
     ]
 
 
-def _graph(figure: object, component_id: str) -> Component:
+def _graph(figure: object, component_id: str, height: str = "25rem") -> Component:
     graph: Component = dcc.Graph(
         id=component_id,
         figure=figure,
         responsive=True,
         config={"displayModeBar": False},
         # Plotly takes the height from here, a class comes too late.
-        style={"height": "25rem"},
+        style={"height": height},
     )
     return graph

@@ -95,6 +95,20 @@ def test_page_names_its_sources_and_contains_no_contract_text(
     assert recording.read == []
 
 
+def test_overview_says_how_many_answers_are_right(
+    app: Dash, recording: RecordingRepository, answers: dict[str, Answer]
+) -> None:
+    marked = {question for question, _ in recording.list_labels()}
+    right = sum(
+        (answer.passage is not None) == ((answer.contract_id, answer.clause_type) in marked)
+        for answer in answers.values()
+    )
+    layout = app.server.test_client().get("/_dash-layout").get_data(as_text=True)
+
+    assert 0 < right < 816
+    assert f"{right} of 816 answers are right" in layout
+
+
 def test_selecting_an_answer_shows_its_passage_in_the_contract(
     app: Dash, answers: dict[str, Answer]
 ) -> None:

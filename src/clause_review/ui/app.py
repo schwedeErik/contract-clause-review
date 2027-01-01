@@ -7,6 +7,7 @@ from dash import ClientsideFunction, Dash, Input, Output, State, ctx, no_update
 from dash.exceptions import PreventUpdate
 
 from clause_review.data.repository import RepositoryError, ReviewRepository
+from clause_review.domain.scoring import Question, judge_all
 from clause_review.ui.answer_list import (
     ANSWER_COUNT_ID,
     ANSWER_LIST_ID,
@@ -41,7 +42,8 @@ def create_app(repository: ReviewRepository) -> Dash:
     """Create the app for one source of contracts and answers.
 
     Raises:
-        RepositoryError: If the answers cannot be read.
+        RepositoryError: If the answers or the expert labels cannot be read.
+        AnswerCountError: If a contract and clause type has no answer or several.
     """
     app = Dash(
         __name__,
@@ -50,7 +52,14 @@ def create_app(repository: ReviewRepository) -> Dash:
         assets_folder=str(Path(__file__).parent / "assets"),
     )
     answers = {answer.answer_id: answer for answer in repository.list_answers()}
-    app.layout = page(list(answers.values()))
+    outcomes = judge_all(
+        (
+            (Question(answer.contract_id, answer.clause_type), answer.passage)
+            for answer in answers.values()
+        ),
+        repository.list_labels(),
+    )
+    app.layout = page(list(answers.values()), outcomes)
 
     def health() -> str:
         # The host restarts the app when this fails, and a restart does not repair data.

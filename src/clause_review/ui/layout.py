@@ -1,11 +1,12 @@
 """The parts of the page. They only turn data into components."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from dash import dcc, html
 from dash.development.base_component import Component
 
 from clause_review.domain.answers import Answer
+from clause_review.domain.scoring import Outcome, Question
 from clause_review.ui.answer_list import ANSWER_LIST_ID, answer_list
 from clause_review.ui.filters import REVIEW_PATH
 from clause_review.ui.overview import overview
@@ -26,7 +27,7 @@ NO_SELECTION_HEADING = "Source passage"
 NO_SELECTION_DETAIL = "Select an answer to see where it comes from."
 
 
-def page(answers: Sequence[Answer]) -> Component:
+def page(answers: Sequence[Answer], outcomes: Mapping[Question, Outcome]) -> Component:
     """Return the overview and the review page. They contain no contract text."""
     return html.Div(
         className="page",
@@ -36,7 +37,7 @@ def page(answers: Sequence[Answer]) -> Component:
             _header(),
             # Both pages are always there, so the review page keeps its selected answer. They are
             # hidden until the browser has read the address.
-            html.Main(overview(answers), id=OVERVIEW_ID, hidden=True, tabIndex=-1),
+            html.Main(overview(answers, outcomes), id=OVERVIEW_ID, hidden=True, tabIndex=-1),
             html.Main(_review(answers), id=REVIEW_ID, hidden=True, tabIndex=-1),
         ],
     )

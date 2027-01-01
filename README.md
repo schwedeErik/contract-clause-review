@@ -11,7 +11,7 @@ has corrected these answers. You can accept or reject each one, for yourself and
 only.
 The [open issues](https://github.com/schwedeErik/contract-clause-review/issues) show the plan.
 
-![The overview: answers without a clause and uncertain answers per clause type](docs/images/overview.jpg)
+![The overview: answers without a clause and uncertain ones, and the confidence against right answers](docs/images/overview.jpg)
 
 ![The review page: the filtered list on the left, the marked source passage on the right](docs/images/review.jpg)
 
@@ -29,7 +29,7 @@ Then open <http://127.0.0.1:8050>. The app has two pages:
 
 - **Overview** shows per clause type how many answers are "no clause found" or uncertain, and how the
   confidence is spread. A click on a bar, or on a number in the table below, opens these answers in
-  the list.
+  the list. Another chart compares the confidence with the share of right answers.
 - **Review** has the list of all answers, the lowest confidence first. It can be sorted, and filtered
   by clause type, contract and result. Beside it is the contract of the selected answer, with the
   source passage marked and in view.
@@ -62,8 +62,8 @@ the same contract, not how likely it is to be right. The page says both.
 
 ## Data
 
-`data/` holds 102 real contracts and what legal experts marked in them. The app does not show these
-marks. `make data` creates the files again: it downloads the Contract Understanding Atticus Dataset
+`data/` holds 102 real contracts and what legal experts marked in them. The app
+uses these marks to show how many answers are right. `make data` creates the files again: it downloads the Contract Understanding Atticus Dataset
 (18 MB), checks it against a pinned SHA-256, takes its test set and keeps eight clause types. The
 file format, the label counts and the changes are described in [data/README.md](data/README.md).
 
@@ -133,6 +133,27 @@ always says "no clause found".
   clause found" is often right, but it would never find a single one.
 - **Nothing was tuned on these contracts.** A higher limit for showing a passage would probably
   lower the error rate, but choosing it here would make the numbers look better than they are.
+
+### How far the confidence can be trusted
+
+The overview page groups the answers by confidence and shows the share of right ones in each group,
+by the same rule as above. The groups add up to the 816 answers and 207 errors of `make score`. This
+table puts some of them together:
+
+| Confidence | Clause found | No clause found |
+|---|---:|---:|
+| below 50% | 59 of 104 right (57%) | 4 of 5 right (80%) |
+| 50% to 90% | 58 of 144 right (40%) | 25 of 25 right (100%) |
+| 90% to 99% | 48 of 89 right (54%) | 29 of 29 right (100%) |
+| 99% or more | 172 of 204 right (84%) | 214 of 216 right (99%) |
+
+- **For a passage, the confidence says little below 99%.** A passage with 80% to 90% is right in 16
+  of 39 cases, one with 40% to 50% in 17 of 33.
+- **"No clause found" is almost always right**, with any confidence: 272 of 275.
+- So a reviewer should check all passages, and not only those with a low confidence.
+
+A low confidence can also mean that two similar passages share it, even if both are right.
+[Decision 3](docs/decisions/0003-one-answer-per-question.md) explains how it is calculated.
 
 ## Databricks
 

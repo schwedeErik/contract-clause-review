@@ -99,6 +99,15 @@ main {
   background: var(--paper);
 }
 
+/* The chart is easier to read when it is not half as wide. */
+.wide {
+  grid-column: 1 / -1;
+}
+
+table + p {
+  margin-top: 0.75rem;
+}
+
 /* Stays in view while the reviewer works through the list. The contract takes the height that the
    buttons above it leave. */
 .passage {
@@ -170,6 +179,12 @@ td {
   padding: 0.25rem 0.5rem;
   border-top: 1px solid var(--line);
   text-align: right;
+}
+
+caption {
+  padding-block: 0.5rem 0.25rem;
+  color: var(--ink-soft);
+  text-align: left;
 }
 
 th:first-child {

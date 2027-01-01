@@ -5,10 +5,12 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from clause_review.data.parquet import write_contracts
+from clause_review.data.parquet import write_contracts, write_labels
 from clause_review.data.parquet_repository import ParquetRepository
 from clause_review.data.repository import RepositoryError, ReviewRepository
 from clause_review.domain.answers import Answer, Contract, Passage
+from clause_review.domain.labels import Label
+from clause_review.domain.scoring import Question
 
 type Row = tuple[object, ...]
 
@@ -91,3 +93,16 @@ def test_several_threads_read_at_once(repository: ParquetRepository) -> None:
         contract.text.startswith(f"INVENTED CONTRACT {number} ")
         for number, contract in enumerate(contracts, start=1)
     )
+
+
+def test_labels_come_with_their_question(tmp_path: Path) -> None:
+    repository = write(tmp_path, [FOUND])
+    passage = Passage("Governed by the laws of Ireland.", 2, 34)
+    write_labels(tmp_path / "labels.parquet", [Label("a", "Governing Law", passage)])
+
+    assert repository.list_labels() == [(Question("a", "Governing Law"), passage)]
+
+
+def test_missing_labels_are_reported(tmp_path: Path) -> None:
+    with pytest.raises(RepositoryError, match=r"There is no file .*labels\.parquet"):
+        write(tmp_path, [FOUND]).list_labels()
