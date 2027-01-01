@@ -66,4 +66,4 @@ jobs:
       - run: make check-viewer
       - name: Report coverage
         run: |
-          { echo "## Viewer test coverage"; echo '```'; cat viewer/coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Viewer test coverage"; echo '```'; cat viewer/coverage/coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
