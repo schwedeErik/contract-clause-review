@@ -5,9 +5,11 @@ from collections.abc import Sequence
 from dash import dcc, html
 from dash.development.base_component import Component
 
+from clause_review.data.repository import Source
 from clause_review.domain.answers import Answer
 from clause_review.ui.answer_list import answer_list
 from clause_review.ui.chart import confidence_chart
+from clause_review.ui.source_line import source_line
 from contract_viewer import ContractViewer
 
 PASSAGE_HEADING_ID = "passage-heading"
@@ -19,12 +21,12 @@ NO_SELECTION_HEADING = "Source passage"
 NO_SELECTION_DETAIL = "Select an answer to see where it comes from."
 
 
-def page(answers: Sequence[Answer]) -> Component:
+def page(answers: Sequence[Answer], source: Source) -> Component:
     """Return the whole page. It contains no contract text."""
     return html.Div(
         className="page",
         children=[
-            _header(),
+            _header(source),
             html.Main(
                 [
                     html.Div(
@@ -43,7 +45,7 @@ def page(answers: Sequence[Answer]) -> Component:
     )
 
 
-def _header() -> Component:
+def _header(source: Source) -> Component:
     return html.Header(
         [
             html.H1("Contract clause review"),
@@ -58,6 +60,8 @@ def _header() -> Component:
                     "Contracts and model: ",
                     html.A("CC BY 4.0", href="https://creativecommons.org/licenses/by/4.0/"),
                     ".",
+                    html.Br(),
+                    *source_line(source),
                 ],
                 className="notice",
             ),

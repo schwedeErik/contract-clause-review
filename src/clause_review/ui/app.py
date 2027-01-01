@@ -5,7 +5,7 @@ from typing import Any
 
 from dash import Dash, Input, Output, State, no_update
 
-from clause_review.data.repository import RepositoryError, ReviewRepository
+from clause_review.data.repository import PageRepository, RepositoryError, Source
 from clause_review.ui.answer_list import (
     ANSWER_COUNT_ID,
     ANSWER_LIST_ID,
@@ -24,12 +24,13 @@ from clause_review.ui.layout import (
     VIEWER_ID,
     page,
 )
+from clause_review.ui.source_line import keep_source_line_right
 from clause_review.ui.wording import confidence_text
 
 HEALTH_PATH = "/health"
 
 
-def create_app(repository: ReviewRepository) -> Dash:
+def create_app(repository: PageRepository) -> Dash:
     """Create the app for one source of contracts and answers.
 
     Raises:
@@ -42,7 +43,7 @@ def create_app(repository: ReviewRepository) -> Dash:
         assets_folder=str(Path(__file__).parent / "assets"),
     )
     answers = {answer.answer_id: answer for answer in repository.list_answers()}
-    app.layout = page(list(answers.values()))
+    app.layout = page(list(answers.values()), repository.source())
 
     def health() -> str:
         # The host restarts the app when this fails, and a restart does not repair data.
@@ -50,6 +51,9 @@ def create_app(repository: ReviewRepository) -> Dash:
         return "ok"
 
     app.server.add_url_rule(HEALTH_PATH, view_func=health)
+
+    if repository.source() is not Source.FILES:  # The files alone never change the line.
+        keep_source_line_right(app, repository, Input(SHOWN_CONTRACT_ID, "data"))
 
     @app.callback(
         Output(ANSWER_LIST_ID, "filterModel"),

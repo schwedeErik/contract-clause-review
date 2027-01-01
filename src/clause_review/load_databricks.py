@@ -1,7 +1,6 @@
 """Loads the data into Databricks: `python -m clause_review.load_databricks [folder]`."""
 
 import argparse
-import logging
 import os
 import sys
 from collections.abc import Sequence
@@ -23,9 +22,6 @@ def main(arguments: Sequence[str] | None = None) -> None:
         help="folder with contracts.parquet, answers.parquet and labels.parquet (default: data)",
     )
     folder: Path = parser.parse_args(arguments).folder
-    # The connector also raises every error that it logs. Its log lines can hold upload addresses
-    # with a signature, and the message below does not.
-    logging.getLogger("databricks.sql").setLevel(logging.CRITICAL)
     try:
         settings = Settings.from_environment(os.environ)
         rows = read_files(folder)

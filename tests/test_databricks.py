@@ -6,15 +6,7 @@ import pytest
 from databricks import sql
 
 from clause_review.data.databricks import DatabricksError, Settings, SettingsError, connect
-
-TOKEN = "invented-token"
-ENVIRONMENT = {
-    "DATABRICKS_HOST": "dbc-example.cloud.databricks.com",
-    "DATABRICKS_HTTP_PATH": "/sql/1.0/warehouses/0123456789abcdef",
-    "DATABRICKS_TOKEN": TOKEN,
-    "DATABRICKS_CATALOG": "workspace",
-    "DATABRICKS_SCHEMA": "clause_review",
-}
+from tests.fake_databricks import ENVIRONMENT, TOKEN
 
 
 def test_settings_come_from_the_environment() -> None:

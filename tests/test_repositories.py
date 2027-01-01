@@ -1,23 +1,44 @@
-from collections.abc import Sequence
+"""The same tests for both sources of contracts and answers."""
+
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from pathlib import Path
 
 import duckdb
 import pytest
+from databricks import sql
 
+from clause_review.data.databricks import Settings
+from clause_review.data.databricks_repository import DatabricksRepository
 from clause_review.data.parquet import write_contracts
 from clause_review.data.parquet_repository import ParquetRepository
-from clause_review.data.repository import RepositoryError, ReviewRepository
+from clause_review.data.repository import ComparableRepository, RepositoryError
 from clause_review.domain.answers import Answer, Contract, Passage
+from tests.fake_databricks import ENVIRONMENT, FakeWarehouse
 
 type Row = tuple[object, ...]
+type Open = Callable[[Path], ComparableRepository]
 
 CONTRACT = Contract("a", "Müller Supply", "🖋 Governed by the laws of Ireland.")
 FOUND: Row = ("a-law", "a", "Governing Law", 0.9, 2, 34, "Governed by the laws of Ireland.")
 NOT_FOUND: Row = ("a-cap", "a", "Cap On Liability", 0.4, None, None, None)
 
 
-def write(folder: Path, rows: Sequence[Row]) -> ReviewRepository:
+@pytest.fixture(params=["files", "databricks"])
+def open_source(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> Open:
+    """Opens the files in a folder, or tables with the same rows."""
+    if request.param == "files":
+        return ParquetRepository
+
+    def open_tables(folder: Path) -> DatabricksRepository:
+        monkeypatch.setattr(sql, "connect", FakeWarehouse(folder).connect)
+        return DatabricksRepository(Settings.from_environment(ENVIRONMENT))
+
+    return open_tables
+
+
+def write(folder: Path, rows: Sequence[Row]) -> Path:
     write_contracts(folder / "contracts.parquet", [CONTRACT])
     with duckdb.connect() as connection:
         connection.execute(
@@ -26,11 +47,11 @@ def write(folder: Path, rows: Sequence[Row]) -> ReviewRepository:
         )
         connection.executemany("INSERT INTO answers VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
         connection.table("answers").write_parquet(str(folder / "answers.parquet"))
-    return ParquetRepository(folder)
+    return folder
 
 
-def test_answers_come_with_the_title_of_their_contract(tmp_path: Path) -> None:
-    assert write(tmp_path, [FOUND, NOT_FOUND]).list_answers() == [
+def test_answers_come_with_the_title_of_their_contract(tmp_path: Path, open_source: Open) -> None:
+    assert open_source(write(tmp_path, [FOUND, NOT_FOUND])).list_answers() == [
         Answer("a-cap", "a", "Müller Supply", "Cap On Liability", 0.4, None),
         Answer(
             "a-law",
@@ -43,13 +64,20 @@ def test_answers_come_with_the_title_of_their_contract(tmp_path: Path) -> None:
     ]
 
 
-def test_contract_comes_with_its_text(tmp_path: Path) -> None:
-    assert write(tmp_path, [FOUND]).get_contract("a") == CONTRACT
+def test_contract_comes_with_its_text(tmp_path: Path, open_source: Open) -> None:
+    assert open_source(write(tmp_path, [FOUND])).get_contract("a") == CONTRACT
 
 
-def test_unknown_contract_is_an_error(tmp_path: Path) -> None:
-    with pytest.raises(KeyError, match="other"):
-        write(tmp_path, [FOUND]).get_contract("other")
+@pytest.mark.parametrize("contract_id", ["other", "' OR 'a' = 'a"])
+def test_unknown_contract_is_an_error(tmp_path: Path, open_source: Open, contract_id: str) -> None:
+    with pytest.raises(KeyError, match=contract_id):
+        open_source(write(tmp_path, [FOUND])).get_contract(contract_id)
+
+
+def test_digest_is_the_sha_256_of_the_text(tmp_path: Path, open_source: Open) -> None:
+    digest = sha256(CONTRACT.text.encode()).hexdigest()
+
+    assert open_source(write(tmp_path, [FOUND])).contract_digests() == {"a": digest}
 
 
 @pytest.mark.parametrize(
@@ -64,23 +92,26 @@ def test_unknown_contract_is_an_error(tmp_path: Path) -> None:
         (("a-law", "a", "Renewal Term", 0.9, None, None, None), "occurs twice"),
     ],
 )
-def test_impossible_answer_is_named(tmp_path: Path, row: Row, problem: str) -> None:
-    repository = write(tmp_path, [FOUND, row])
+def test_impossible_answer_is_named(
+    tmp_path: Path, open_source: Open, row: Row, problem: str
+) -> None:
+    repository = open_source(write(tmp_path, [FOUND, row]))
 
     with pytest.raises(RepositoryError, match=rf"answer {row[0]}: .*{problem}"):
         repository.list_answers()
 
 
-def test_missing_file_is_named(tmp_path: Path) -> None:
-    repository = ParquetRepository(tmp_path)
+def test_missing_data_is_named(tmp_path: Path, open_source: Open) -> None:
+    repository = open_source(tmp_path)
 
-    with pytest.raises(RepositoryError, match=r"no file .*answers\.parquet"):
+    with pytest.raises(RepositoryError, match="answers"):
         repository.list_answers()
-    with pytest.raises(RepositoryError, match=r"no file .*contracts\.parquet"):
+    with pytest.raises(RepositoryError, match="contracts"):
         repository.get_contract("a")
 
 
-def test_several_threads_read_at_once(repository: ParquetRepository) -> None:
+def test_several_threads_read_at_once(data_folder: Path, open_source: Open) -> None:
+    repository = open_source(data_folder)
     ids = [f"invented-{number:03}" for number in range(1, 41)]
 
     with ThreadPoolExecutor(max_workers=8) as pool:

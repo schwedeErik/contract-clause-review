@@ -1,12 +1,25 @@
-"""Reads rows from Parquet files and checks the passages in them."""
+"""Reads rows from Parquet files, and turns the rows of any source into answers."""
 
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 import duckdb
 
 from clause_review.data.repository import RepositoryError
-from clause_review.domain.answers import Passage
+from clause_review.domain.answers import Answer, Passage
+
+# For `str.format` with the two tables. Every source understands it.
+# A left join, so an answer about a contract that is not there is noticed and not left out.
+# Parquet stores each column on its own, so this does not read the contract texts.
+LIST_ANSWERS = """
+    SELECT
+        answer_id, answers.contract_id, contracts.title, clause_type, confidence,
+        answers.start, answers.end, answers.text
+    FROM {answers} AS answers
+    LEFT JOIN {contracts} AS contracts USING (contract_id)
+    ORDER BY answer_id
+"""
 
 
 class DataFileError(RepositoryError):
@@ -34,6 +47,48 @@ def read_rows(query: str, *paths: Path, **values: str) -> list[tuple[Any, ...]]:
     except duckdb.Error as error:
         names = " and ".join(str(path) for path in paths)
         raise DataFileError(f"Cannot read {names}: {error}") from error
+
+
+def parse_answers(rows: Iterable[tuple[Any, ...]]) -> list[Answer]:
+    """Return the answers in the rows of `LIST_ANSWERS`.
+
+    Raises:
+        ValueError: If a row is not a possible answer or an id occurs twice. It names the answer.
+    """
+    answers: dict[str, Answer] = {}
+    for row in rows:
+        try:
+            answer = _parse_answer(*row)
+            if answer.answer_id in answers:
+                raise ValueError("The id occurs twice.")
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"answer {row[0]}: {error}") from error
+        answers[answer.answer_id] = answer
+    return list(answers.values())
+
+
+def _parse_answer(
+    answer_id: str | None,
+    contract_id: str | None,
+    contract_title: str | None,
+    clause_type: str | None,
+    confidence: float | None,
+    start: int | None,
+    end: int | None,
+    text: str | None,
+) -> Answer:
+    if not answer_id or not contract_id or not clause_type or confidence is None:
+        raise ValueError("The id, the contract, the clause type or the confidence is missing.")
+    if contract_title is None:
+        raise ValueError(f"There is no contract {contract_id}.")
+    return Answer(
+        answer_id=answer_id,
+        contract_id=contract_id,
+        contract_title=contract_title,
+        clause_type=clause_type,
+        confidence=confidence,
+        passage=parse_passage(start, end, text),
+    )
 
 
 def parse_passage(start: int | None, end: int | None, text: str | None) -> Passage | None:
