@@ -407,6 +407,29 @@ def test_list_gets_only_the_start_of_a_long_passage(answers: dict[str, Answer]) 
     assert len(row["answer"]) == 121
 
 
+def test_page_shows_the_readable_name_instead_of_the_title(
+    recording: RecordingRepository, answers: dict[str, Answer], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    title = "HERTZGLOBALHOLDINGS,INC_07_07_2016-EX-10.4-INTELLECTUAL PROPERTY AGREEMENT"
+    name = "Hertz Global Holdings: Intellectual Property Agreement"
+    titled = [
+        replace(answer, contract_title=title) if answer.contract_id == "invented-002" else answer
+        for answer in answers.values()
+    ]
+    monkeypatch.setattr(recording, "list_answers", lambda: titled)
+    app = create_app(recording)
+    layout = app.server.test_client().get("/_dash-layout").get_data(as_text=True)
+    shown = select(app, answers["invented-002-3"])
+    recording.broken = True
+    failed = select(app, answers["invented-002-3"])
+
+    assert title not in layout
+    assert layout.count(name) == len(CLAUSE_TYPES) + 1  # The rows of the list and the filter.
+    assert shown[PASSAGE_DETAIL_ID]["children"].startswith(f"{name}, confidence ")
+    assert shown[VIEWER_ID]["label"] == f"Text of {name}"
+    assert failed[PASSAGE_DETAIL_ID]["children"].startswith(f"{name} cannot be loaded")
+
+
 @pytest.mark.parametrize(
     ("confidence", "text"), [(0.137, "14%"), (0.994, "99%"), (0.996, ">99%"), (1.0, ">99%")]
 )
