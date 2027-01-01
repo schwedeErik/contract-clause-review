@@ -10,7 +10,10 @@
   color: #a3261c;
 }
 
-.decision-bar,
+.decision-bar {
+  margin-top: 0.75rem;
+}
+
 .decision-progress {
   margin-bottom: 0.75rem;
 }
@@ -72,7 +75,7 @@
   font-size: 0.9rem;
 }
 
-/* Keeps its height, so the text below does not jump when a message comes. */
-.status-message {
+/* Keeps its height, so the contract does not jump when a message comes. */
+.decision-bar .status-message {
   min-height: 1.5em;
 }

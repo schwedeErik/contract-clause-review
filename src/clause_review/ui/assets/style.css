@@ -71,10 +71,26 @@ main {
   background: var(--paper);
 }
 
-/* Stays in view while the reviewer works through the list. */
+/* Stays in view while the reviewer works through the list. The contract takes the height that the
+   buttons below it leave. */
 .passage {
   position: sticky;
   top: 1rem;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: calc(100vh - 2rem);
+}
+
+.passage .contract-viewer {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* A low window scrolls instead of leaving no room for the contract. */
+.passage .contract-viewer:has(.contract-viewer-text) {
+  min-height: 12rem;
 }
 
 .filters {
@@ -105,6 +121,7 @@ main {
 
   .passage {
     position: static;
+    max-height: none;
   }
 
   .answer-list {

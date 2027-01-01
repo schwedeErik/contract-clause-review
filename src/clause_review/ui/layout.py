@@ -93,7 +93,8 @@ def _passage() -> list[Component]:
     return [
         html.H2(NO_SELECTION_HEADING, id=PASSAGE_HEADING_ID),
         html.P(NO_SELECTION_DETAIL, id=PASSAGE_DETAIL_ID),
-        DecisionBar(id=DECISION_BAR_ID, listId=ANSWER_LIST_ID, panelId=PASSAGE_PANEL_ID),
         ContractViewer(id=VIEWER_ID),
+        # Below the contract, so one step with the tab key still leads from the list to the contract.
+        DecisionBar(id=DECISION_BAR_ID, listId=ANSWER_LIST_ID, panelId=PASSAGE_PANEL_ID),
         dcc.Store(id=SHOWN_CONTRACT_ID),
     ]

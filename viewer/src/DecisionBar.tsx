@@ -118,8 +118,10 @@ export function DecisionBar({ id, answerId = null, listId, panelId }: Props) {
       </div>
       <StatusMessage message={message?.answerId === answerId ? message : null} />
       <p className="decision-help">
-        The keys <kbd>A</kbd>, <kbd>R</kbd> and <kbd>N</kbd> work while the focus is in the list or
-        in this panel. The same decision again removes it. Next skips decided answers.
+        Keys: <kbd>A</kbd> accepts, <kbd>R</kbd> rejects, <kbd>N</kbd> goes to the next answer
+        without a decision. They work while the focus is in the list or in this panel. The same
+        decision again removes it. In the list, the arrow keys move and <kbd>Space</kbd> opens an
+        answer.
       </p>
     </div>
   );

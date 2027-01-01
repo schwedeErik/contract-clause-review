@@ -4,8 +4,7 @@ import { nextAnswer } from "../src/nextAnswer";
 
 const ORDER = ["a", "b", "c", "d"];
 
-const decided = (...ids: string[]) =>
-  new Map<string, Decision>(ids.map((id) => [id, "accepted"]));
+const decided = (...ids: string[]) => new Map<string, Decision>(ids.map((id) => [id, "accepted"]));
 
 it.each([
   ["the following answer", "a", decided(), "b", false],

@@ -1,10 +1,10 @@
-"""Follows the path from the list to the marked passage in a real browser."""
+"""Follows the path from the list to the marked passage and the decision in a real browser."""
 
 from collections.abc import Iterator
 from threading import Thread
 
 import pytest
-from playwright.sync_api import Browser, Page, expect, sync_playwright
+from playwright.sync_api import Browser, Page, Request, expect, sync_playwright
 from werkzeug.serving import make_server
 
 from clause_review.data.parquet_repository import ParquetRepository
@@ -80,4 +80,181 @@ def test_small_screen_has_no_sideways_scrolling_and_says_when_no_clause_was_foun
 
     expect(page.get_by_text("The model marked no passage in this contract.")).to_be_visible()
     expect(page.locator("mark")).to_have_count(0)
+    page.get_by_role("button", name="Accept").click()
+    expect(page.get_by_text("Your decision: Accepted")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth") == 375
+
+
+class Requests:
+    """Everything that the page sends, as one text per request."""
+
+    def __init__(self, page: Page) -> None:
+        self.sent: list[str] = []
+        page.on("request", self._remember)
+        page.on("websocket", lambda socket: self.sent.append(f"websocket {socket.url}"))
+
+    def _remember(self, request: Request) -> None:
+        # Headers too, because a cookie would be one.
+        self.sent.append(f"{request.url} {request.headers} {request.post_data}")
+
+
+def test_keyboard_alone_decides_goes_on_reloads_and_resets_without_telling_the_server(
+    browser: Browser, url: str, answers: dict[str, Answer]
+) -> None:
+    page = open_page(browser, url, 1280, 800)
+    requests = Requests(page)
+    first, second, third, *_ = sorted(answers.values(), key=lambda answer: answer.confidence)
+    decision = page.locator("#decision-bar p").first
+    announced = page.locator("#decision-bar").get_by_role("status")
+    rows = page.locator("#answer-list .ag-center-cols-container").get_by_role("row")
+
+    # The header of the list, its first row.
+    page.locator("#contract-filter").focus()
+    for key in ("Tab", "ArrowDown", "Space"):
+        page.keyboard.press(key)
+    expect_shown(page, first)
+    requests.sent.clear()
+
+    page.keyboard.press("a")
+    expect(decision).to_have_text("Your decision: Accepted")
+    expect(announced).to_have_text("Accepted.")
+    expect(rows.nth(0)).to_contain_text("Accepted")
+    page.keyboard.press("r")
+    expect(decision).to_have_text("Your decision: Rejected")
+    page.keyboard.press("r")
+    expect(decision).to_have_text("Your decision: none yet")
+    page.keyboard.press("a")
+    expect(page.get_by_text("1 of 816 decided")).to_be_visible()
+    assert requests.sent == []
+
+    page.keyboard.press("n")
+    expect_shown(page, second)
+    expect(announced).to_have_text("")
+    expect(rows.nth(1).get_by_role("gridcell").first).to_be_focused()
+    page.keyboard.press("r")
+    expect(rows.nth(1)).to_contain_text("Rejected")
+
+    # "Next" skips both decided answers, also after a reload.
+    page.reload()
+    expect(rows.nth(0)).to_contain_text("Accepted")
+    expect(rows.nth(1)).to_contain_text("Rejected")
+    expect(page.get_by_text("2 of 816 decided: 1 accepted, 1 rejected")).to_be_visible()
+    page.locator("#contract-filter").focus()
+    for key in ("Tab", "ArrowDown", "Space"):
+        page.keyboard.press(key)
+    expect_shown(page, first)
+    page.keyboard.press("n")
+    expect_shown(page, third)
+
+    requests.sent.clear()
+    reset = page.get_by_role("button", name="Reset decisions")
+    # Back over the two filters.
+    for _ in range(4):
+        if not reset.evaluate("button => button === document.activeElement"):
+            page.keyboard.press("Shift+Tab")
+    expect(reset).to_be_focused()
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.keyboard.press("Enter")
+    expect(page.get_by_text("2 of 816 decided")).to_be_visible()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.keyboard.press("Enter")
+    expect(page.get_by_text("0 of 816 decided")).to_be_visible()
+    expect(rows.nth(0)).not_to_contain_text("Accepted")
+    assert requests.sent == []
+
+    page.reload()
+    expect(page.get_by_text("0 of 816 decided")).to_be_visible()
+    assert requests.sent
+    assert_no_decision_in(requests)
+    assert page.context.cookies() == []
+
+
+def test_server_never_gets_a_decision_with_the_selected_answer(
+    browser: Browser, url: str, answers: dict[str, Answer]
+) -> None:
+    page = open_page(browser, url, 1280, 800)
+    requests = Requests(page)
+    first, second, *_ = sorted(answers.values(), key=lambda answer: answer.confidence)
+    page.get_by_role("gridcell").first.click()
+    expect_shown(page, first)
+    page.keyboard.press("a")
+    page.keyboard.press("n")
+    expect_shown(page, second)
+
+    # Back to the decided answer, which sends its whole row.
+    page.keyboard.press("ArrowUp")
+    page.keyboard.press("Space")
+    expect_shown(page, first)
+
+    assert any(f'"answer_id":"{first.answer_id}"' in request for request in requests.sent)
+    assert_no_decision_in(requests)
+
+
+def test_next_follows_the_filter_and_typing_in_a_filter_decides_nothing(
+    browser: Browser, url: str, answers: dict[str, Answer]
+) -> None:
+    page = open_page(browser, url, 1280, 800)
+    page.get_by_role("gridcell").first.click()
+    expect(page.locator("mark, .contract-viewer-message").first).to_be_visible()
+
+    page.locator("#clause-type-filter").click()
+    expect(page.get_by_placeholder("Search")).to_be_focused()
+    # Has all three keys.
+    page.keyboard.type("change of control")
+    expect(page.get_by_role("option")).to_have_count(1)
+    page.keyboard.press("Enter")
+    expect(page.get_by_text("102 of 816 answers")).to_be_visible()
+    expect(page.get_by_text("0 of 816 decided")).to_be_visible()
+
+    page.get_by_role("button", name="Next").click()
+
+    first = min(
+        (answer for answer in answers.values() if answer.clause_type == "Change Of Control"),
+        key=lambda answer: answer.confidence,
+    )
+    expect_shown(page, first)
+    expect(page.locator("#decision-bar").get_by_role("status")).to_contain_text(
+        f"Change Of Control, {first.contract_title}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("script", "message"),
+    [
+        (
+            "Object.defineProperty(window, 'localStorage', "
+            "{get() { throw new DOMException('Blocked', 'SecurityError'); }})",
+            "They last until you close or reload the page.",
+        ),
+        (
+            "localStorage.setItem('clause-review.decisions', '{\"version\": 0, \"old\": []}')",
+            "The decisions saved in this browser cannot be read.",
+        ),
+    ],
+    ids=["blocked", "damaged"],
+)
+def test_page_works_without_usable_storage_and_says_so(
+    browser: Browser, url: str, script: str, message: str
+) -> None:
+    page = browser.new_page()
+    page.add_init_script(script)
+    page.goto(url)
+    expect(page.get_by_text(message)).to_be_visible()
+
+    page.get_by_role("gridcell").first.click()
+    expect(page.locator("mark, .contract-viewer-message").first).to_be_visible()
+    page.keyboard.press("a")
+
+    expect(page.get_by_text("1 of 816 decided")).to_be_visible()
+
+
+def expect_shown(page: Page, answer: Answer) -> None:
+    """Wait until the panel shows this answer."""
+    expect(page.locator("#passage-heading")).to_have_text(answer.clause_type)
+    expect(page.locator("#passage-detail")).to_contain_text(f"{answer.contract_title}, confidence")
+
+
+def assert_no_decision_in(requests: Requests) -> None:
+    sent = "\n".join(requests.sent).lower()
+    assert "accepted" not in sent
+    assert "rejected" not in sent

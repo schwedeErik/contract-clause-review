@@ -50,9 +50,12 @@ def answer_row(answer: Answer) -> AnswerRow:
 
 
 def answer_list(answers: Sequence[Answer]) -> list[Component]:
-    """Return the filters, the counts and the list of answers, lowest confidence first."""
+    """Return the progress, the filters and the list of answers, lowest confidence first."""
     contracts = {answer.contract_id: answer.contract_title for answer in answers}
     return [
+        DecisionProgress(
+            id=DECISION_PROGRESS_ID, answerIds=[answer.answer_id for answer in answers]
+        ),
         html.Div(
             [
                 _filter(
@@ -65,9 +68,6 @@ def answer_list(answers: Sequence[Answer]) -> list[Component]:
             className="filters",
         ),
         html.P(count_text(len(answers), len(answers)), id=ANSWER_COUNT_ID, role="status"),
-        DecisionProgress(
-            id=DECISION_PROGRESS_ID, answerIds=[answer.answer_id for answer in answers]
-        ),
         html.Div(_grid(answers), className="answer-list"),
     ]
 
